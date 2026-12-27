@@ -52,7 +52,7 @@ if [[ ! -x "$BIN_PATH" && "$SKIP_BUILD" -eq 0 ]]; then
     echo "ERROR: cargo and npm are required to compile from source." >&2
     exit 1
   fi
-  run_cmd bash -c "cd '$SCRIPT_DIR' && npm ci && npm run build && cargo build --release --manifest-path src-tauri/Cargo.toml"
+  run_cmd bash -c "cd '$SCRIPT_DIR' && npm ci && npx tauri build --no-bundle"
 fi
 
 if [[ "$DRY_RUN" -eq 0 && ! -x "$BIN_PATH" ]]; then
