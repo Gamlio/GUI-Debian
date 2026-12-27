@@ -39,13 +39,15 @@ use quick_controls::{
 };
 use shell_hud::{
     activate_window_linux, apply_silk_wallpaper_linux, collapse_island_manual,
-    focus_main_and_switch, get_active_window_title_linux, get_hud_status_impl, hide_notch_drawer,
-    hide_perf_bento, hide_quick_flyout, hide_tray_overflow, is_lock_curtain_visible,
-    launch_target_sync, list_installed_apps_sync, list_open_windows_linux, log_line,
-    open_quick_flyout, quick_file_search_sync, set_autostart_linux, set_desktop_bundle_linux,
-    set_lock_curtain_visible, set_spotlight_visible, sync_island_fullscreen_state,
-    system_power_action_linux, toggle_hud_window_impl, toggle_notch_drawer, toggle_perf_bento,
-    toggle_tray_overflow, BackdropState, HudStatus, InstalledApp, OpenWindowItem,
+    focus_main_and_switch, get_active_window_title_linux, get_hud_status_impl, hide_audio_flyout,
+    hide_notch_drawer, hide_perf_bento, hide_quick_flyout, hide_tray_overflow, hide_wifi_flyout,
+    is_lock_curtain_visible, launch_target_sync, list_installed_apps_sync, list_open_windows_linux,
+    log_line, open_quick_flyout, quick_file_search_sync, set_autostart_linux,
+    set_desktop_bundle_linux, set_lock_curtain_visible, set_spotlight_visible,
+    sync_corner_pills_visibility, sync_island_fullscreen_state, system_power_action_linux,
+    toggle_audio_flyout, toggle_hud_window_impl, toggle_notch_drawer, toggle_perf_bento,
+    toggle_tray_overflow, toggle_wifi_flyout, BackdropState, HudStatus, InstalledApp,
+    OpenWindowItem,
 };
 use std::sync::atomic::Ordering;
 use sys_monitor::{
@@ -196,13 +198,29 @@ async fn cmd_scan_temp_clean() -> Result<Vec<CleanCategory>, String> {
 #[tauri::command]
 async fn cmd_reveal_hud(window: WebviewWindow) {
     let label = window.label().to_string();
-    if label == "island" || label == "desktop_clock" {
-        let _ = window.show();
-    }
-    if label == "desktop_clock" {
-        let _ = window.set_always_on_bottom(true);
-    } else if label == "island" {
-        let _ = window.set_always_on_top(true);
+    let cfg = load_island_config_sync();
+    match label.as_str() {
+        "island" => {
+            let _ = window.show();
+            let _ = window.set_always_on_top(true);
+        }
+        "corner_ws" => {
+            if cfg.show_workspaces {
+                let _ = window.show();
+            }
+            let _ = window.set_always_on_top(true);
+        }
+        "corner_tel" => {
+            if cfg.show_telemetry_pill {
+                let _ = window.show();
+            }
+            let _ = window.set_always_on_top(true);
+        }
+        "desktop_clock" => {
+            let _ = window.show();
+            let _ = window.set_always_on_bottom(true);
+        }
+        _ => {}
     }
 }
 
@@ -445,6 +463,26 @@ async fn cmd_audio_open_eq() -> Result<(), String> {
 }
 
 #[tauri::command]
+async fn cmd_toggle_wifi_flyout(app: AppHandle) -> Result<bool, String> {
+    toggle_wifi_flyout(&app)
+}
+
+#[tauri::command]
+async fn cmd_hide_wifi_flyout(app: AppHandle) {
+    hide_wifi_flyout(&app);
+}
+
+#[tauri::command]
+async fn cmd_toggle_audio_flyout(app: AppHandle) -> Result<bool, String> {
+    toggle_audio_flyout(&app)
+}
+
+#[tauri::command]
+async fn cmd_hide_audio_flyout(app: AppHandle) {
+    hide_audio_flyout(&app);
+}
+
+#[tauri::command]
 async fn cmd_open_quick_flyout(app: AppHandle, tab: String) -> Result<bool, String> {
     open_quick_flyout(&app, &tab)
 }
@@ -582,6 +620,7 @@ async fn cmd_save_island_config(
     config: IslandConfig,
 ) -> Result<IslandConfig, String> {
     let saved = save_island_config_sync(config)?;
+    sync_corner_pills_visibility(&app, &saved);
     let _ = app.emit("island-config-changed", &saved);
     Ok(saved)
 }
@@ -986,6 +1025,10 @@ pub fn run() {
             cmd_audio_apply_eq,
             cmd_audio_open_mixer,
             cmd_audio_open_eq,
+            cmd_toggle_wifi_flyout,
+            cmd_hide_wifi_flyout,
+            cmd_toggle_audio_flyout,
+            cmd_hide_audio_flyout,
             cmd_open_quick_flyout,
             cmd_hide_quick_flyout,
             cmd_get_wifi_overview,

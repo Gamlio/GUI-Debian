@@ -19,6 +19,8 @@ import { CommandPalette } from "./components/CommandPalette";
 import { DesktopShellModal } from "./components/DesktopShellModal";
 import { TitleBar } from "./components/TitleBar";
 import {
+  CornerTelemetryWindow,
+  CornerWorkspacesWindow,
   DesktopClockWindow,
   NotchDrawerWindow,
   SpotlightWindow,
@@ -26,7 +28,7 @@ import {
 } from "./hud/HudWindows";
 import { LockCurtainWindow } from "./hud/LockCurtainWindow";
 import { PerfBentoWindow } from "./hud/PerfBentoWindow";
-import { QuickFlyoutWindow } from "./hud/QuickFlyoutWindow";
+import { AudioFlyoutWindow, WifiFlyoutWindow } from "./hud/QuickFlyoutWindow";
 import { TrayOverflowWindow } from "./hud/TrayOverflowWindow";
 import { api, formatBytes } from "./lib/api";
 import type {
@@ -304,7 +306,7 @@ function MainSuite() {
               <Sparkles className="w-3.5 h-3.5 text-[#FB923C]" />
               Cài đặt Desktop
             </span>
-            <span className="text-[10.5px] text-[#FB923C]">Notch</span>
+            <span className="text-[10.5px] text-[#FB923C]">Desktop</span>
           </button>
         </div>
       </aside>
@@ -363,12 +365,15 @@ export default function App() {
   }, [kind]);
 
   if (kind === "island") return <ZenNotchBarWindow />;
+  if (kind === "corner_ws") return <CornerWorkspacesWindow />;
+  if (kind === "corner_tel") return <CornerTelemetryWindow />;
   if (kind === "notch_drawer") return <NotchDrawerWindow />;
   if (kind === "desktop_clock") return <DesktopClockWindow />;
   if (kind === "spotlight") return <SpotlightWindow />;
   if (kind === "tray_overflow") return <TrayOverflowWindow />;
   if (kind === "lock_curtain") return <LockCurtainWindow />;
-  if (kind === "quick_flyout") return <QuickFlyoutWindow />;
+  if (kind === "wifi_flyout") return <WifiFlyoutWindow />;
+  if (kind === "audio_flyout") return <AudioFlyoutWindow />;
   if (kind === "perf_bento") return <PerfBentoWindow />;
   return <MainSuite />;
 }

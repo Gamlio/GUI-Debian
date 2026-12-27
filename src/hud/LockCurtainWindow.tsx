@@ -1,5 +1,5 @@
 import { listen } from "@tauri-apps/api/event";
-import { ArrowRight, Eye, EyeOff, Moon, Power, Shield } from "lucide-react";
+import { ArrowRight, Eye, EyeOff, Moon, Power, RotateCcw, Shield } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../lib/api";
 import type { LockPublicState } from "../lib/types";
@@ -15,8 +15,8 @@ const WEEKDAYS_VI = [
 ];
 
 /**
- * Style 5 — Zen Notch Ambient OLED Lock Screen (Debian PAM unix_chkpwd / Custom BLAKE3 Password)
- * Mandatory password authentication — never unlocks on empty input.
+ * Approved Login 2 (Typo Minimal) + Login 1 Compact Icon Power Controls (NO redundant session text!)
+ * Mandatory Debian PAM (/sbin/unix_chkpwd) or Custom BLAKE3 password verification.
  */
 export function LockCurtainWindow() {
   const [now, setNow] = useState(() => new Date());
@@ -36,7 +36,7 @@ export function LockCurtainWindow() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [shaking, setShaking] = useState(false);
   const [unlocking, setUnlocking] = useState(false);
-  const [confirmShutdown, setConfirmShutdown] = useState(false);
+  const [confirmPower, setConfirmPower] = useState<"restart" | "shutdown" | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
   const focusInput = useCallback(() => {
@@ -68,7 +68,7 @@ export function LockCurtainWindow() {
         setVerifying(false);
         setErrorMsg(null);
         setUnlocking(false);
-        setConfirmShutdown(false);
+        setConfirmPower(null);
         refreshState();
         focusInput();
       })
@@ -177,10 +177,20 @@ export function LockCurtainWindow() {
     ]
   );
 
+  const handlePowerConfirm = (action: "restart" | "shutdown") => {
+    if (confirmPower !== action) {
+      setConfirmPower(action);
+      setTimeout(() => setConfirmPower((cur) => (cur === action ? null : cur)), 3500);
+    } else {
+      api.systemPower(action).catch(() => {});
+    }
+  };
+
   const hh = String(now.getHours()).padStart(2, "0");
   const mm = String(now.getMinutes()).padStart(2, "0");
-  const dayNum = now.getDate();
-  const monthNum = now.getMonth() + 1;
+  const dd = String(now.getDate()).padStart(2, "0");
+  const mo = String(now.getMonth() + 1).padStart(2, "0");
+  const yyyy = now.getFullYear();
   const weekday = WEEKDAYS_VI[now.getDay()] ?? "";
 
   const placeholderText = needsCustomSetup
@@ -188,16 +198,8 @@ export function LockCurtainWindow() {
       ? "Tạo mật khẩu (4–32 ký tự)..."
       : "Nhập lại mật khẩu..."
     : lockState.authMode === "system"
-    ? "Mật khẩu Linux..."
-    : "Nhập mật khẩu...";
-
-  const btnLabel = verifying
-    ? "Đang kiểm tra"
-    : needsCustomSetup
-    ? setupStep === "create"
-      ? "Tiếp tục"
-      : "Lưu & Mở"
-    : "Mở khóa";
+    ? "Mật khẩu..."
+    : "Mật khẩu riêng...";
 
   return (
     <div
@@ -208,54 +210,47 @@ export function LockCurtainWindow() {
         unlocking ? "opacity-0" : "opacity-100"
       }`}
     >
-      {/* Zen Notch Leica Copper Ambient OLED Glow */}
+      {/* Matte Ink Subtle Warm Ambient */}
       <div
         className="pointer-events-none absolute inset-0"
         style={{
           background:
-            "radial-gradient(ellipse 56% 48% at 50% 42%, rgba(251, 146, 60, 0.10), transparent 62%), radial-gradient(ellipse 64% 52% at 18% 85%, rgba(255, 255, 255, 0.04), transparent 60%), linear-gradient(180deg, #050507 0%, #0A0A0D 55%, #050507 100%)",
+            "radial-gradient(ellipse 52% 44% at 50% 42%, rgba(251, 146, 60, 0.08), transparent 64%), linear-gradient(180deg, #050507 0%, #09090E 55%, #050507 100%)",
         }}
       />
 
-      {/* Center Stage: Copper Halo Ring + Password Pill */}
-      <div className="relative z-10 w-full h-full flex flex-col items-center justify-center gap-8 px-6 -mt-2">
-        <div className="relative w-[336px] h-[336px] flex flex-col items-center justify-center">
-          <div
-            className="pointer-events-none absolute -inset-10 rounded-full"
-            style={{
-              background:
-                "radial-gradient(circle, rgba(251, 146, 60, 0.13) 26%, transparent 70%)",
-            }}
-          />
-          <div className="pointer-events-none absolute inset-0 rounded-full border border-[#FB923C]/40 animate-silk-breathe" />
-          <div className="pointer-events-none absolute inset-[17px] rounded-full border border-dashed border-white/[0.14] animate-silk-orbit" />
-
-          <div
-            className="text-[76px] font-extralight leading-none text-[#FAFAFA] tabular tracking-[0.02em] flex items-center"
-          >
-            <span>{hh}</span>
-            <span className="mx-1.5 -mt-1.5 opacity-80">:</span>
-            <span>{mm}</span>
-          </div>
-
-          <div className="mt-3 text-[12px] font-medium tracking-[0.14em] text-[#FB923C]">
-            {dayNum} THÁNG {monthNum} · {weekday}
-          </div>
-
-          <div className="mt-3 flex items-center gap-2 text-[13px] text-[#D4D4D8]">
-            <span className="w-1.5 h-1.5 rounded-full bg-[#FB923C] shadow-[0_0_8px_#FB923C]" />
-            <span>{lockState.displayName || "Chủ nhân"}</span>
-          </div>
+      {/* Center Stage: Typo Minimal (Login 2) */}
+      <div className="relative z-10 w-full h-full flex flex-col items-center justify-center px-6 -mt-4">
+        <div className="text-[12px] font-semibold tracking-[0.24em] text-[#FB923C]">
+          {weekday} · {dd} · {mo} · {yyyy}
         </div>
 
-        {/* Sleek Password Pill */}
+        <div
+          className="mt-2 text-[118px] font-extralight leading-none text-[#FAFAFA] tracking-[-0.02em] flex items-center"
+          style={{ fontVariantNumeric: "tabular-nums" }}
+        >
+          <span>{hh}</span>
+          <span className="mx-1.5 -mt-2 text-[#FB923C] opacity-90">:</span>
+          <span>{mm}</span>
+        </div>
+
+        <div className="w-12 h-[2px] rounded-full bg-[#FB923C] mt-6 mb-4 opacity-90" />
+
+        <div className="flex items-center gap-2 text-[15px] font-medium text-[#E4E4E7]">
+          <span className="w-1.5 h-1.5 rounded-full bg-[#FB923C] shadow-[0_0_8px_#FB923C]" />
+          <span>{lockState.displayName || "Chủ nhân"}</span>
+        </div>
+
+        {/* Hairline Bottom-Border Password Form (Login 2) */}
         <form
           onSubmit={(e) => {
             e.preventDefault();
             tryUnlock(secret);
           }}
-          className={`relative w-[436px] max-w-[92vw] h-[54px] rounded-full pl-5 pr-2 bg-[#0B0B0F]/[0.92] border border-white/[0.15] border-t-white/[0.24] shadow-[0_24px_64px_rgba(0,0,0,0.8)] backdrop-blur-2xl flex items-center justify-between gap-2 transition-colors ${
-            shaking ? "animate-silk-shake border-[#F87171]/65" : "focus-within:border-[#FB923C]/55"
+          className={`mt-9 w-[360px] max-w-[88vw] pb-2 border-b-[1.5px] flex items-center gap-2 transition-colors ${
+            shaking
+              ? "animate-silk-shake border-[#F87171]"
+              : "border-[#FB923C]/55 focus-within:border-[#FB923C]"
           }`}
         >
           <input
@@ -276,7 +271,7 @@ export function LockCurtainWindow() {
               }
             }}
             placeholder={placeholderText}
-            className="flex-1 min-w-0 bg-transparent text-[14px] tracking-[0.06em] text-[#FAFAFA] placeholder-[#71717A] placeholder:tracking-normal outline-none select-text"
+            className="flex-1 min-w-0 bg-transparent text-[15px] tracking-[0.12em] text-[#FAFAFA] placeholder-[#71717A] placeholder:tracking-normal outline-none select-text"
           />
 
           {secret.length > 0 && (
@@ -291,7 +286,7 @@ export function LockCurtainWindow() {
               title={showSecret ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
               className="w-8 h-8 rounded-full text-[#A1A1AA] hover:text-white flex items-center justify-center shrink-0"
             >
-              {showSecret ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+              {showSecret ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
             </button>
           )}
 
@@ -299,13 +294,14 @@ export function LockCurtainWindow() {
             type="submit"
             data-testid="lock-submit-btn"
             disabled={verifying}
-            className="h-[38px] px-4 rounded-full bg-[#FB923C] hover:bg-[#FDBA74] disabled:opacity-65 text-[#09090B] text-[12.5px] font-bold flex items-center gap-1.5 shrink-0 transition-all"
+            title="Mở khóa"
+            className="w-9 h-9 rounded-full bg-[#FB923C] hover:bg-[#FDBA74] disabled:opacity-60 text-[#050507] flex items-center justify-center shrink-0 transition-all"
           >
-            {btnLabel} {!verifying && <ArrowRight className="w-3.5 h-3.5" />}
+            <ArrowRight className="w-4 h-4 stroke-[2.5]" />
           </button>
         </form>
 
-        <div className="h-5 flex items-center justify-center">
+        <div className="mt-3 h-5 flex items-center justify-center">
           {errorMsg && (
             <span data-testid="lock-error-msg" className="text-[12px] text-[#F87171] font-medium">
               {errorMsg}
@@ -314,40 +310,53 @@ export function LockCurtainWindow() {
         </div>
       </div>
 
-      {/* Bottom Right Compact Power & Session Lock Pill */}
-      <div className="absolute bottom-6 right-8 z-20 p-1.5 rounded-full bg-[#0B0B0F]/85 border border-white/[0.12] backdrop-blur-xl flex items-center gap-1">
+      {/* Bottom-Right Compact Icon Power Bar (Login 1 style — ZERO redundant session text on left!) */}
+      <div className="absolute bottom-6 right-8 z-20 p-1.5 rounded-full bg-[#0A0A0E]/88 border border-white/[0.11] backdrop-blur-xl flex items-center gap-1">
         <button
           type="button"
           data-testid="lock-os-btn"
           onClick={() => api.systemPower("lock").catch(() => {})}
-          title="Khóa phiên hệ thống"
-          className="h-8 px-3 rounded-full bg-white/[0.05] hover:bg-white/[0.12] text-[11.5px] text-[#D4D4D8] hover:text-white flex items-center gap-1.5 transition-colors"
+          title="Khóa hệ thống"
+          className="w-9 h-9 rounded-full bg-white/[0.04] hover:bg-white/[0.11] text-[#D4D4D8] hover:text-white flex items-center justify-center transition-colors"
         >
-          <Shield className="w-3.5 h-3.5 text-[#FB923C]" /> Khóa phiên
+          <Shield className="w-4 h-4 text-[#FB923C]" />
         </button>
         <button
           type="button"
           data-testid="lock-sleep-btn"
           onClick={() => api.systemPower("sleep").catch(() => {})}
-          className="h-8 px-3 rounded-full bg-white/[0.05] hover:bg-white/[0.12] text-[11.5px] text-[#D4D4D8] hover:text-white flex items-center gap-1.5 transition-colors"
+          title="Ngủ"
+          className="w-9 h-9 rounded-full bg-white/[0.04] hover:bg-white/[0.11] text-[#D4D4D8] hover:text-white flex items-center justify-center transition-colors"
         >
-          <Moon className="w-3.5 h-3.5 text-[#FBBF24]" /> Ngủ
+          <Moon className="w-4 h-4 text-[#FBBF24]" />
+        </button>
+        <button
+          type="button"
+          data-testid="lock-restart-btn"
+          onClick={() => handlePowerConfirm("restart")}
+          title={confirmPower === "restart" ? "Bấm lần nữa để khởi động lại" : "Khởi động lại"}
+          className={`h-9 rounded-full flex items-center justify-center gap-1.5 transition-all ${
+            confirmPower === "restart"
+              ? "px-3 bg-[#FB923C]/24 border border-[#FB923C]/50 text-[#FDBA74] text-[11.5px] font-semibold"
+              : "w-9 bg-white/[0.04] hover:bg-white/[0.11] text-[#D4D4D8] hover:text-white"
+          }`}
+        >
+          <RotateCcw className="w-4 h-4" />
+          {confirmPower === "restart" && <span>Xác nhận</span>}
         </button>
         <button
           type="button"
           data-testid="lock-shutdown-btn"
-          onClick={() => {
-            if (!confirmShutdown) {
-              setConfirmShutdown(true);
-              setTimeout(() => setConfirmShutdown(false), 3500);
-            } else {
-              api.systemPower("shutdown").catch(() => {});
-            }
-          }}
-          className="h-8 px-3 rounded-full bg-[#F87171]/12 hover:bg-[#F87171]/24 border border-[#F87171]/30 text-[11.5px] text-[#F87171] flex items-center gap-1.5 transition-colors"
+          onClick={() => handlePowerConfirm("shutdown")}
+          title={confirmPower === "shutdown" ? "Bấm lần nữa để tắt máy" : "Tắt máy"}
+          className={`h-9 rounded-full flex items-center justify-center gap-1.5 transition-all ${
+            confirmPower === "shutdown"
+              ? "px-3 bg-[#F87171]/25 border border-[#F87171]/55 text-[#FECACA] text-[11.5px] font-semibold"
+              : "w-9 bg-[#F87171]/12 hover:bg-[#F87171]/24 text-[#F87171]"
+          }`}
         >
-          <Power className="w-3.5 h-3.5" />
-          {confirmShutdown ? "Xác nhận" : "Tắt máy"}
+          <Power className="w-4 h-4" />
+          {confirmPower === "shutdown" && <span>Xác nhận</span>}
         </button>
       </div>
     </div>

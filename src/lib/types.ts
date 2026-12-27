@@ -4,12 +4,15 @@ export type BackdropMode = "matte" | "glass" | "tinted" | "solid";
 
 export type HudWindowKind =
   | "island"
+  | "corner_ws"
+  | "corner_tel"
   | "notch_drawer"
   | "desktop_clock"
   | "spotlight"
   | "tray_overflow"
   | "lock_curtain"
-  | "quick_flyout"
+  | "wifi_flyout"
+  | "audio_flyout"
   | "perf_bento";
 
 export interface DriveInfo {

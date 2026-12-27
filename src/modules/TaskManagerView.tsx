@@ -198,13 +198,13 @@ export function TaskManagerView() {
         <div className="silk-sheet rounded-2xl p-3.5">
           <div className="flex items-center justify-between text-[11.5px] text-[#9CA3AF]">
             <span className="flex items-center gap-1.5">
-              <Cpu className="w-3.5 h-3.5 text-[#8AB4F8]" /> CPU Tổng
+              <Cpu className="w-3.5 h-3.5 text-[#FB923C]" /> CPU Tổng
             </span>
             <span className="font-mono text-[10.5px] text-[#6B7280] tabular">
               {snap ? `${(snap.cpuFreqMhz / 1000).toFixed(2)} GHz` : "—"}
             </span>
           </div>
-          <div className="mt-1.5 text-[24px] font-semibold font-mono text-[#8AB4F8] tabular">
+          <div className="mt-1.5 text-[24px] font-semibold font-mono text-[#FB923C] tabular">
             {snap ? `${snap.cpuGlobal.toFixed(1)}%` : "—"}
           </div>
           <div className="text-[11px] text-[#6B7280] truncate mt-0.5">
@@ -215,9 +215,9 @@ export function TaskManagerView() {
         <div className="silk-sheet rounded-2xl p-3.5">
           <div className="flex items-center justify-between text-[11.5px] text-[#9CA3AF]">
             <span className="flex items-center gap-1.5">
-              <MemoryStick className="w-3.5 h-3.5 text-[#E2C285]" /> Bộ nhớ RAM
+              <MemoryStick className="w-3.5 h-3.5 text-[#34D399]" /> Bộ nhớ RAM
             </span>
-            <span className="font-mono text-[10.5px] text-[#E2C285] tabular">{memPct}%</span>
+            <span className="font-mono text-[10.5px] text-[#34D399] tabular">{memPct}%</span>
           </div>
           <div className="mt-1.5 text-[24px] font-semibold font-mono text-[#F4F4F6] tabular">
             {snap ? formatBytes(snap.memUsed) : "—"}
@@ -231,7 +231,7 @@ export function TaskManagerView() {
         <div className="silk-sheet rounded-2xl p-3.5">
           <div className="flex items-center justify-between text-[11.5px] text-[#9CA3AF]">
             <span className="flex items-center gap-1.5">
-              <Network className="w-3.5 h-3.5 text-[#8AB4F8]" /> Mạng RX / TX
+              <Network className="w-3.5 h-3.5 text-[#FB923C]" /> Mạng RX / TX
             </span>
             <span className="font-mono text-[10.5px] text-[#6B7280]">Live</span>
           </div>
@@ -246,13 +246,13 @@ export function TaskManagerView() {
         <div className="silk-sheet rounded-2xl p-3.5">
           <div className="flex items-center justify-between text-[11.5px] text-[#9CA3AF]">
             <span className="flex items-center gap-1.5">
-              <Radio className="w-3.5 h-3.5 text-[#E2C285]" /> Tiến trình &amp; Cổng
+              <Radio className="w-3.5 h-3.5 text-[#34D399]" /> Tiến trình &amp; Cổng
             </span>
             <span className="font-mono text-[10.5px] text-[#6B7280]">
               {snap ? formatUptime(snap.uptimeSecs) : "—"}
             </span>
           </div>
-          <div className="mt-1.5 text-[24px] font-semibold font-mono text-[#E2C285] tabular">
+          <div className="mt-1.5 text-[24px] font-semibold font-mono text-[#34D399] tabular">
             {snap?.processCount ?? "—"}
           </div>
           <div className="text-[11px] text-[#6B7280] font-mono mt-0.5 tabular">
@@ -266,23 +266,23 @@ export function TaskManagerView() {
         <div className="silk-sheet rounded-2xl p-3.5">
           <div className="flex items-center justify-between text-[12px] mb-1.5">
             <span className="font-medium text-[#F4F4F6] flex items-center gap-2">
-              <Activity className="w-3.5 h-3.5 text-[#8AB4F8]" />
+              <Activity className="w-3.5 h-3.5 text-[#FB923C]" />
               Biểu đồ CPU &amp; RAM trực tiếp
             </span>
             <div className="flex items-center gap-3 font-mono text-[10.5px]">
-              <span className="text-[#8AB4F8]">● CPU</span>
-              <span className="text-[#E2C285]">● RAM</span>
+              <span className="text-[#FB923C]">● CPU</span>
+              <span className="text-[#34D399]">● RAM</span>
             </div>
           </div>
           <svg viewBox="0 0 640 128" className="w-full h-[108px]">
             <defs>
               <linearGradient id="silkCpu" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="#8AB4F8" stopOpacity="0.32" />
-                <stop offset="100%" stopColor="#8AB4F8" stopOpacity="0" />
+                <stop offset="0%" stopColor="#FB923C" stopOpacity="0.32" />
+                <stop offset="100%" stopColor="#FB923C" stopOpacity="0" />
               </linearGradient>
               <linearGradient id="silkMem" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="#E2C285" stopOpacity="0.2" />
-                <stop offset="100%" stopColor="#E2C285" stopOpacity="0" />
+                <stop offset="0%" stopColor="#34D399" stopOpacity="0.2" />
+                <stop offset="100%" stopColor="#34D399" stopOpacity="0" />
               </linearGradient>
             </defs>
             <g stroke="rgba(255,255,255,0.05)" strokeWidth="1">
@@ -295,14 +295,14 @@ export function TaskManagerView() {
                 <polygon points={chartPaths.memArea} fill="url(#silkMem)" />
                 <polyline
                   fill="none"
-                  stroke="#E2C285"
+                  stroke="#34D399"
                   strokeWidth="1.8"
                   points={chartPaths.memLine}
                 />
                 <polygon points={chartPaths.cpuArea} fill="url(#silkCpu)" />
                 <polyline
                   fill="none"
-                  stroke="#8AB4F8"
+                  stroke="#FB923C"
                   strokeWidth="2.2"
                   points={chartPaths.cpuLine}
                 />
@@ -328,10 +328,10 @@ export function TaskManagerView() {
                       height: `${Math.max(4, Math.min(100, val))}%`,
                       background:
                         val > 80
-                          ? "linear-gradient(180deg,#F28B82,#F28B8244)"
+                          ? "linear-gradient(180deg,#F87171,#F8717144)"
                           : val > 50
-                          ? "linear-gradient(180deg,#E2C285,#E2C28544)"
-                          : "linear-gradient(180deg,#8AB4F8,#8AB4F840)",
+                          ? "linear-gradient(180deg,#34D399,#34D39944)"
+                          : "linear-gradient(180deg,#FB923C,#FB923C40)",
                     }}
                   />
                 </div>
@@ -360,7 +360,7 @@ export function TaskManagerView() {
               onClick={() => setSubView(id)}
               className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-[12px] border transition-colors ${
                 subView === id
-                  ? "bg-[#8AB4F8]/15 border-[#8AB4F8]/35 text-white font-medium"
+                  ? "bg-[#FB923C]/15 border-[#FB923C]/35 text-white font-medium"
                   : "bg-white/[0.03] border-white/[0.06] text-[#9CA3AF] hover:bg-white/[0.065]"
               }`}
             >
@@ -370,8 +370,8 @@ export function TaskManagerView() {
         </div>
 
         <div className="flex items-center gap-2">
-          <div className="flex items-center gap-2 h-8 px-3 rounded-full bg-white/[0.04] border border-white/[0.08] focus-within:border-[#8AB4F8]/45 w-72">
-            <Search className="w-3.5 h-3.5 text-[#8AB4F8]" />
+          <div className="flex items-center gap-2 h-8 px-3 rounded-full bg-white/[0.04] border border-white/[0.08] focus-within:border-[#FB923C]/45 w-72">
+            <Search className="w-3.5 h-3.5 text-[#FB923C]" />
             <input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
@@ -395,7 +395,7 @@ export function TaskManagerView() {
             onClick={() => setPaused((v) => !v)}
             className={`h-8 px-3.5 rounded-xl border text-[12px] flex items-center gap-1.5 ${
               paused
-                ? "bg-[#E2C285]/16 border-[#E2C285]/35 text-[#FDE68A]"
+                ? "bg-[#34D399]/16 border-[#34D399]/35 text-[#FDE68A]"
                 : "bg-white/[0.04] border-white/[0.08] text-[#D1D5DB]"
             }`}
           >
@@ -425,12 +425,12 @@ export function TaskManagerView() {
                     className="grid grid-cols-[72px_92px_110px_80px_1fr_80px] items-center px-3 py-2 rounded-xl hover:bg-white/[0.04] text-[12px]"
                   >
                     <span className="font-mono text-[11px] text-[#9CA3AF]">{pb.protocol}</span>
-                    <span className="font-mono font-semibold text-[#8AB4F8] tabular">
+                    <span className="font-mono font-semibold text-[#FB923C] tabular">
                       :{pb.localPort}
                     </span>
                     <span
                       className={`font-mono text-[10.5px] ${
-                        pb.state === "LISTEN" ? "text-[#E2C285]" : "text-[#9CA3AF]"
+                        pb.state === "LISTEN" ? "text-[#34D399]" : "text-[#9CA3AF]"
                       }`}
                     >
                       {pb.state}
@@ -441,7 +441,7 @@ export function TaskManagerView() {
                       <button
                         type="button"
                         onClick={() => handleKill(pb.pid, pb.processName)}
-                        className="px-2.5 py-0.5 rounded-full bg-[#F28B82]/14 hover:bg-[#F28B82]/26 text-[#F28B82] text-[11px]"
+                        className="px-2.5 py-0.5 rounded-full bg-[#F87171]/14 hover:bg-[#F87171]/26 text-[#F87171] text-[11px]"
                       >
                         Kill
                       </button>
@@ -480,7 +480,7 @@ export function TaskManagerView() {
                       onClick={() => setSelectedPid(proc.pid)}
                       className={`grid grid-cols-[1.5fr_76px_110px_76px_96px_96px] items-center px-3 py-2 rounded-xl text-[12px] cursor-pointer transition-colors ${
                         sel
-                          ? "bg-[#8AB4F8]/14 shadow-[inset_0_0_0_1px_rgba(138,180,248,0.28)] text-white"
+                          ? "bg-[#FB923C]/14 shadow-[inset_0_0_0_1px_rgba(138,180,248,0.28)] text-white"
                           : "hover:bg-white/[0.04] text-[#E5E7EB]"
                       }`}
                     >
@@ -498,7 +498,7 @@ export function TaskManagerView() {
                         {proc.ports.slice(0, 2).map((pt) => (
                           <span
                             key={pt}
-                            className="font-mono text-[10px] px-2 py-0.5 rounded-full bg-[#8AB4F8]/14 text-[#8AB4F8]"
+                            className="font-mono text-[10px] px-2 py-0.5 rounded-full bg-[#FB923C]/14 text-[#FB923C]"
                           >
                             :{pt}
                           </span>
@@ -509,7 +509,7 @@ export function TaskManagerView() {
                       </div>
                       <span
                         className={`font-mono text-[11.5px] text-right tabular ${
-                          proc.cpuUsage > 15 ? "text-[#E2C285] font-semibold" : "text-[#D1D5DB]"
+                          proc.cpuUsage > 15 ? "text-[#34D399] font-semibold" : "text-[#D1D5DB]"
                         }`}
                       >
                         {proc.cpuUsage.toFixed(1)}%
@@ -534,7 +534,7 @@ export function TaskManagerView() {
               <div className="text-[14px] font-semibold text-white truncate">
                 {selectedProc.name}
               </div>
-              <div className="font-mono text-[11px] text-[#8AB4F8] mt-0.5 tabular">
+              <div className="font-mono text-[11px] text-[#FB923C] mt-0.5 tabular">
                 PID {selectedProc.pid} · {selectedProc.status}
               </div>
             </div>
@@ -542,13 +542,13 @@ export function TaskManagerView() {
             <div className="grid grid-cols-2 gap-2 text-[11px]">
               <div className="p-2.5 rounded-xl bg-white/[0.03] border border-white/[0.06]">
                 <div className="text-[#6B7280]">CPU</div>
-                <div className="font-mono text-[15px] text-[#8AB4F8] tabular">
+                <div className="font-mono text-[15px] text-[#FB923C] tabular">
                   {selectedProc.cpuUsage.toFixed(1)}%
                 </div>
               </div>
               <div className="p-2.5 rounded-xl bg-white/[0.03] border border-white/[0.06]">
                 <div className="text-[#6B7280]">RAM</div>
-                <div className="font-mono text-[15px] text-[#E2C285] tabular">
+                <div className="font-mono text-[15px] text-[#34D399] tabular">
                   {formatBytes(selectedProc.memoryBytes)}
                 </div>
               </div>
@@ -561,7 +561,7 @@ export function TaskManagerView() {
                   {selectedProc.ports.map((pt) => (
                     <span
                       key={pt}
-                      className="font-mono text-[10.5px] px-2.5 py-0.5 rounded-full bg-[#8AB4F8]/14 text-[#8AB4F8]"
+                      className="font-mono text-[10.5px] px-2.5 py-0.5 rounded-full bg-[#FB923C]/14 text-[#FB923C]"
                     >
                       :{pt}
                     </span>
@@ -586,7 +586,7 @@ export function TaskManagerView() {
                     key={lvl}
                     type="button"
                     onClick={() => handlePriority(selectedProc.pid, lvl)}
-                    className="py-1.5 px-2 rounded-xl bg-white/[0.045] hover:bg-[#8AB4F8]/16 hover:text-white border border-white/[0.06] text-[#D1D5DB]"
+                    className="py-1.5 px-2 rounded-xl bg-white/[0.045] hover:bg-[#FB923C]/16 hover:text-white border border-white/[0.06] text-[#D1D5DB]"
                   >
                     {lbl}
                   </button>
@@ -607,13 +607,13 @@ export function TaskManagerView() {
                   onClick={() => api.revealInExplorer(selectedProc.exePath).catch(() => {})}
                   className="w-full py-2 rounded-xl bg-white/[0.06] hover:bg-white/[0.1] text-[12px] flex items-center justify-center gap-1.5"
                 >
-                  <FolderOpen className="w-3.5 h-3.5 text-[#8AB4F8]" /> Mở vị trí tệp .exe
+                  <FolderOpen className="w-3.5 h-3.5 text-[#FB923C]" /> Mở vị trí tệp .exe
                 </button>
               )}
               <button
                 type="button"
                 onClick={() => handleKill(selectedProc.pid, selectedProc.name)}
-                className="w-full py-2 rounded-xl bg-[#F28B82]/16 hover:bg-[#F28B82]/28 border border-[#F28B82]/35 text-[#F28B82] font-medium text-[12px] flex items-center justify-center gap-1.5"
+                className="w-full py-2 rounded-xl bg-[#F87171]/16 hover:bg-[#F87171]/28 border border-[#F87171]/35 text-[#F87171] font-medium text-[12px] flex items-center justify-center gap-1.5"
               >
                 <Skull className="w-3.5 h-3.5" /> Kết thúc tiến trình
               </button>
@@ -623,7 +623,7 @@ export function TaskManagerView() {
       </div>
 
       {toast && (
-        <div className="fixed bottom-4 right-4 z-50 px-4 py-2.5 rounded-xl bg-[#12151E]/95 border border-[#8AB4F8]/35 text-[12px] text-[#E5E7EB] shadow-2xl">
+        <div className="fixed bottom-4 right-4 z-50 px-4 py-2.5 rounded-xl bg-[#12151E]/95 border border-[#FB923C]/35 text-[12px] text-[#E5E7EB] shadow-2xl">
           {toast}
         </div>
       )}

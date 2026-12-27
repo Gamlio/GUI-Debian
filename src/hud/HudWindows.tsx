@@ -72,13 +72,13 @@ function findMatchingWindow(
 }
 
 /**
- * 1. Style 5 — Zen Notch (Single Ultra-Compact Top-Center Dynamic Notch — 99% Open Screen!)
+ * 1. Mẫu 1 — Bottom Floating Pure Capsule (Pinned Apps + Separate Wi-Fi/Audio + Compact 2-Line Clock)
  */
 export function ZenNotchBarWindow() {
   const [now, setNow] = useState(() => new Date());
-  const [ws, setWs] = useState<WorkspaceInfo>({ current: 0, total: 3, names: ["1", "2", "3"] });
+  const [pinnedApps, setPinnedApps] = useState<PinnedAppItem[]>([]);
+  const [openWins, setOpenWins] = useState<OpenWindowItem[]>([]);
   const [bgCount, setBgCount] = useState(0);
-  const [tel, setTel] = useState<MiniTelemetry | null>(null);
   const [audioQuick, setAudioQuick] = useState<AudioOverview | null>(null);
   const [cfg, setCfg] = useState<IslandConfig>(DEFAULT_ISLAND_CONFIG);
 
@@ -89,10 +89,12 @@ export function ZenNotchBarWindow() {
 
   useEffect(() => {
     api.getIslandConfig().then(setCfg).catch(() => {});
+    api.listPinnedApps(false).then(setPinnedApps).catch(() => {});
     let unlisten: (() => void) | undefined;
     try {
       listen<IslandConfig>("island-config-changed", (e) => {
         if (e.payload) setCfg(e.payload);
+        api.listPinnedApps(false).then(setPinnedApps).catch(() => {});
       })
         .then((fn) => {
           unlisten = fn;
@@ -108,8 +110,7 @@ export function ZenNotchBarWindow() {
     let ticks = 0;
     const pull = () => {
       ticks += 1;
-      api.getWorkspaces().then(setWs).catch(() => {});
-      api.getMiniTelemetry().then(setTel).catch(() => {});
+      api.listOpenWindows().then(setOpenWins).catch(() => {});
       api.getAudioOverview(false).then(setAudioQuick).catch(() => {});
       if (ticks === 1 || ticks % 4 === 0) {
         api
@@ -122,6 +123,29 @@ export function ZenNotchBarWindow() {
     const id = setInterval(pull, 1800);
     return () => clearInterval(id);
   }, []);
+
+  const hiddenSet = useMemo(
+    () => new Set(cfg.hiddenPinnedNames.map((n) => n.toLowerCase())),
+    [cfg.hiddenPinnedNames]
+  );
+
+  const visiblePinned = useMemo(
+    () => pinnedApps.filter((p) => !hiddenSet.has(p.name.toLowerCase())),
+    [pinnedApps, hiddenSet]
+  );
+
+  const { pinnedWithState, extraOpenWins } = useMemo(() => {
+    const matched = new Set<number>();
+    const mapped = visiblePinned.slice(0, 6).map((pin) => {
+      const win = findMatchingWindow(pin, openWins);
+      if (win) matched.add(win.hwnd);
+      return { pin, win };
+    });
+    return {
+      pinnedWithState: mapped,
+      extraOpenWins: openWins.filter((w) => !matched.has(w.hwnd)).slice(0, 2),
+    };
+  }, [visiblePinned, openWins]);
 
   const handleVolumeWheel = (e: React.WheelEvent) => {
     e.preventDefault();
@@ -142,87 +166,95 @@ export function ZenNotchBarWindow() {
   const timeStr = cfg.showClockSeconds
     ? `${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`
     : `${pad(now.getHours())}:${pad(now.getMinutes())}`;
-  const dateStr = `${pad(now.getDate())}/${pad(now.getMonth() + 1)}`;
+  const dateStr = `${pad(now.getDate())}/${pad(now.getMonth() + 1)}/${now.getFullYear()}`;
 
   return (
-    <div className="w-full h-full flex items-start justify-center select-none bg-transparent">
-      <div className="h-[40px] w-full px-3.5 rounded-b-[20px] bg-[#050507]/[0.96] border border-t-0 border-white/[0.14] shadow-[0_14px_38px_rgba(0,0,0,0.82)] flex items-center justify-between gap-2">
-        {/* Left: Start Diamond + Notch App Drawer + Workspaces */}
-        <div className="flex items-center gap-1.5 no-drag shrink-0">
+    <div className="w-full h-full flex items-center justify-center select-none bg-transparent px-1">
+      <div className="h-[52px] w-full px-3 rounded-full bg-[#0A0A0E]/[0.95] border border-white/[0.12] border-t-[#FB923C]/40 shadow-[0_20px_54px_rgba(0,0,0,0.85)] flex items-center justify-between gap-2">
+        {/* Left: Start Diamond */}
+        <div className="flex items-center gap-2 no-drag shrink-0">
           <button
             type="button"
             data-testid="notch-start-btn"
             title="Start (Super / Alt+Space)"
             onClick={() => api.toggleHud("spotlight").catch(() => {})}
-            className="w-7 h-7 rounded-lg bg-[#FB923C]/18 hover:bg-[#FB923C]/30 border border-[#FB923C]/45 flex items-center justify-center transition-colors"
+            className="w-9 h-9 rounded-full bg-gradient-to-br from-[#FB923C] to-[#EA580C] hover:brightness-110 flex items-center justify-center shadow-[0_0_18px_rgba(251,146,60,0.35)] transition-all"
           >
-            <span className="w-2.5 h-2.5 rotate-45 rounded-[2px] bg-[#FB923C]" />
+            <span className="w-3 h-3 rotate-45 rounded-[2px] bg-[#050507]" />
           </button>
-
-          {cfg.showPinnedApps && (
-            <button
-              type="button"
-              data-testid="notch-drawer-btn"
-              title="Ứng dụng ghim & Cửa sổ"
-              onClick={() => api.toggleNotchDrawer().catch(() => {})}
-              className="w-7 h-7 rounded-lg text-[#A1A1AA] hover:text-white hover:bg-white/[0.08] flex items-center justify-center transition-colors"
-            >
-              <LayoutGrid className="w-3.5 h-3.5" />
-            </button>
-          )}
-
-          {cfg.showWorkspaces && (
-            <div className="flex items-center gap-0.5 ml-0.5">
-              {Array.from({ length: Math.min(4, Math.max(1, ws.total)) }).map((_, i) => (
-                <button
-                  key={i}
-                  type="button"
-                  data-testid={`notch-ws-${i}`}
-                  title={`Không gian ${i + 1}`}
-                  onClick={() => {
-                    setWs((prev) => ({ ...prev, current: i }));
-                    api.switchWorkspace(i).catch(() => {});
-                  }}
-                  className={`w-5 h-5 rounded-md font-mono text-[10.5px] transition-colors ${
-                    ws.current === i
-                      ? "bg-white/[0.14] text-white font-bold"
-                      : "text-[#71717A] hover:text-[#E4E4E7] hover:bg-white/[0.06]"
-                  }`}
-                >
-                  {i + 1}
-                </button>
-              ))}
-            </div>
-          )}
+          <div className="w-[1px] h-5 bg-white/[0.1]" />
         </div>
 
-        {/* Center: Crisp Clock + Date */}
-        <button
-          type="button"
-          data-testid="notch-clock-btn"
-          title="Cài đặt Desktop"
-          onClick={() => api.focusMainModule("shell").catch(() => {})}
-          className="no-drag px-2 py-1 rounded-lg hover:bg-white/[0.07] flex items-center gap-2 font-mono tabular transition-colors"
-        >
-          <span className="text-[12px] font-semibold text-[#FAFAFA]">{timeStr}</span>
-          <span className="text-[10.5px] text-[#71717A]">{dateStr}</span>
-        </button>
+        {/* Center: Pinned .desktop Apps + Running Windows + Slide-up Drawer Trigger */}
+        <div className="flex-1 min-w-0 flex items-center justify-center gap-1.5 no-drag overflow-hidden">
+          {cfg.showPinnedApps &&
+            pinnedWithState.map(({ pin, win }) => {
+              const focused = Boolean(win?.isFocused);
+              const running = Boolean(win);
+              return (
+                <button
+                  key={pin.lnkPath}
+                  type="button"
+                  data-testid={`dock-pin-${pin.processKey}`}
+                  title={win ? `${pin.name} · ${win.title}` : pin.name}
+                  onClick={() => {
+                    if (win) api.activateWindow(win.hwnd).catch(() => {});
+                    else api.launchTarget(pin.lnkPath).catch(() => {});
+                  }}
+                  className={`relative w-9 h-9 rounded-xl border flex items-center justify-center shrink-0 transition-all hover:-translate-y-0.5 ${
+                    focused
+                      ? "bg-[#FB923C]/18 border-[#FB923C]/50"
+                      : running
+                      ? "bg-white/[0.08] border-white/[0.15]"
+                      : "bg-white/[0.04] border-white/[0.08] hover:bg-white/[0.1]"
+                  }`}
+                >
+                  {pin.iconDataUri ? (
+                    <img
+                      src={pin.iconDataUri}
+                      alt={pin.name}
+                      className="w-[18px] h-[18px] object-contain"
+                      draggable={false}
+                    />
+                  ) : (
+                    <AppWindow className="w-4 h-4 text-[#FB923C]" />
+                  )}
+                  {focused ? (
+                    <span className="absolute -bottom-[2px] left-1/2 -translate-x-1/2 w-4 h-[2.5px] rounded-full bg-[#FB923C] shadow-[0_0_8px_#FB923C]" />
+                  ) : running ? (
+                    <span className="absolute -bottom-[2px] left-1/2 -translate-x-1/2 w-1.5 h-[2.5px] rounded-full bg-[#A1A1AA]" />
+                  ) : null}
+                </button>
+              );
+            })}
 
-        {/* Right: Telemetry, Tray ⌃, Wi-Fi, Audio, Perf ⚡, Quick Hide ⌄ */}
-        <div className="flex items-center gap-1 no-drag shrink-0">
-          {cfg.showTelemetryPill && tel && (
+          {extraOpenWins.map((w) => (
             <button
+              key={w.hwnd}
               type="button"
-              data-testid="notch-tel-btn"
-              title="Task Manager"
-              onClick={() => api.focusMainModule("taskmgr").catch(() => {})}
-              className="px-2 py-0.5 rounded-md bg-white/[0.05] hover:bg-white/[0.1] font-mono text-[10.5px] tabular flex items-center gap-1"
+              title={w.title}
+              onClick={() => api.activateWindow(w.hwnd).catch(() => {})}
+              className="relative h-9 px-2.5 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/[0.08] text-[11.5px] text-[#E4E4E7] flex items-center gap-1.5 shrink-0 max-w-[96px]"
             >
-              <span className="text-[#FB923C]">{Math.round(tel.cpuPercent)}%</span>
-              <span className="text-white/20">·</span>
-              <span className="text-[#D4D4D8]">{tel.memUsedGb.toFixed(1)}G</span>
+              <AppWindow className="w-3.5 h-3.5 text-[#FB923C] shrink-0" />
+              <span className="truncate">{shortAppLabel(w)}</span>
             </button>
-          )}
+          ))}
+
+          <button
+            type="button"
+            data-testid="notch-drawer-btn"
+            title="Ngăn kéo Ứng dụng & Công cụ"
+            onClick={() => api.toggleNotchDrawer().catch(() => {})}
+            className="w-9 h-9 rounded-xl bg-white/[0.04] hover:bg-white/[0.1] border border-white/[0.08] text-[#A1A1AA] hover:text-white flex items-center justify-center shrink-0 transition-colors"
+          >
+            <LayoutGrid className="w-4 h-4" />
+          </button>
+        </div>
+
+        {/* Right: Tray ⌃, Separate Wi-Fi, Separate Audio, Perf ⚡, Compact 2-Line Clock, Hide ⌄ */}
+        <div className="flex items-center gap-1 no-drag shrink-0">
+          <div className="w-[1px] h-5 bg-white/[0.1] mr-1" />
 
           {cfg.showTrayButton && (
             <button
@@ -230,7 +262,7 @@ export function ZenNotchBarWindow() {
               data-testid="notch-tray-btn"
               title={`Chạy ngầm (${bgCount})`}
               onClick={() => api.toggleTrayOverflow().catch(() => {})}
-              className="relative w-7 h-7 rounded-lg text-[#A1A1AA] hover:text-white hover:bg-white/[0.08] flex items-center justify-center transition-colors"
+              className="relative w-8 h-8 rounded-full bg-white/[0.04] hover:bg-white/[0.1] border border-white/[0.07] text-[#A1A1AA] hover:text-white flex items-center justify-center transition-colors"
             >
               <ChevronUp className="w-3.5 h-3.5" />
               {bgCount > 0 && (
@@ -242,9 +274,9 @@ export function ZenNotchBarWindow() {
           <button
             type="button"
             data-testid="notch-wifi-btn"
-            title="Wi-Fi"
-            onClick={() => api.openQuickFlyout("wifi").catch(() => {})}
-            className="w-7 h-7 rounded-lg text-[#A1A1AA] hover:text-[#FAFAFA] hover:bg-white/[0.08] flex items-center justify-center transition-colors"
+            title="Mạng Wi-Fi"
+            onClick={() => api.toggleWifiFlyout().catch(() => {})}
+            className="w-8 h-8 rounded-full bg-white/[0.04] hover:bg-white/[0.1] border border-white/[0.07] text-[#A1A1AA] hover:text-[#FAFAFA] flex items-center justify-center transition-colors"
           >
             <Wifi className="w-3.5 h-3.5" />
           </button>
@@ -259,9 +291,9 @@ export function ZenNotchBarWindow() {
                   : `Âm thanh · ${audioQuick.volumePercent}%`
                 : "Âm thanh"
             }
-            onClick={() => api.openQuickFlyout("audio").catch(() => {})}
+            onClick={() => api.toggleAudioFlyout().catch(() => {})}
             onWheel={handleVolumeWheel}
-            className={`w-7 h-7 rounded-lg hover:bg-white/[0.08] flex items-center justify-center transition-colors ${
+            className={`w-8 h-8 rounded-full bg-white/[0.04] hover:bg-white/[0.1] border border-white/[0.07] flex items-center justify-center transition-colors ${
               audioQuick?.muted ? "text-[#F87171]" : "text-[#A1A1AA] hover:text-[#FB923C]"
             }`}
           >
@@ -274,11 +306,26 @@ export function ZenNotchBarWindow() {
               data-testid="notch-perf-btn"
               title="Hiệu năng (Ctrl+Shift+P)"
               onClick={() => api.togglePerfBento().catch(() => {})}
-              className="w-7 h-7 rounded-lg bg-[#FB923C]/14 hover:bg-[#FB923C]/26 text-[#FB923C] flex items-center justify-center transition-colors"
+              className="w-8 h-8 rounded-full bg-[#FB923C]/16 hover:bg-[#FB923C]/28 border border-[#FB923C]/40 text-[#FB923C] flex items-center justify-center transition-colors"
             >
               <Zap className="w-3.5 h-3.5" />
             </button>
           )}
+
+          <div className="w-[1px] h-5 bg-white/[0.1] mx-1" />
+
+          <button
+            type="button"
+            data-testid="notch-clock-btn"
+            title="Cài đặt Desktop"
+            onClick={() => api.focusMainModule("shell").catch(() => {})}
+            className="px-1.5 py-0.5 rounded-lg hover:bg-white/[0.07] flex flex-col items-end leading-tight transition-colors"
+          >
+            <span className="font-mono text-[12px] font-bold text-[#FAFAFA] tabular">
+              {timeStr}
+            </span>
+            <span className="font-mono text-[9.5px] text-[#9CA3AF] tabular">{dateStr}</span>
+          </button>
 
           {cfg.showHideButton && (
             <button
@@ -286,12 +333,113 @@ export function ZenNotchBarWindow() {
               data-testid="notch-hide-btn"
               title="Ẩn thanh"
               onClick={() => api.collapseIsland().catch(() => {})}
-              className="w-6 h-7 rounded-lg text-[#71717A] hover:text-white hover:bg-white/[0.08] flex items-center justify-center transition-colors"
+              className="w-7 h-7 rounded-full text-[#71717A] hover:text-white hover:bg-white/[0.08] flex items-center justify-center transition-colors"
             >
               <ChevronDown className="w-3.5 h-3.5" />
             </button>
           )}
         </div>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * 1b. Top-Left Micro-Pill: Workspaces (1 · 2 · 3)
+ */
+export function CornerWorkspacesWindow() {
+  const [ws, setWs] = useState<WorkspaceInfo>({ current: 0, total: 3, names: ["1", "2", "3"] });
+
+  useEffect(() => {
+    const pull = () => api.getWorkspaces().then(setWs).catch(() => {});
+    pull();
+    const id = setInterval(pull, 1800);
+    return () => clearInterval(id);
+  }, []);
+
+  return (
+    <div className="w-full h-full flex items-center justify-center select-none bg-transparent">
+      <div className="h-[34px] px-1.5 rounded-full bg-[#0A0A0E]/[0.92] border border-white/[0.12] border-t-white/[0.2] shadow-[0_12px_32px_rgba(0,0,0,0.72)] flex items-center gap-1">
+        {Array.from({ length: Math.min(4, Math.max(1, ws.total)) }).map((_, i) => (
+          <button
+            key={i}
+            type="button"
+            data-testid={`corner-ws-${i}`}
+            title={`Workspace ${i + 1}`}
+            onClick={() => {
+              setWs((prev) => ({ ...prev, current: i }));
+              api.switchWorkspace(i).catch(() => {});
+            }}
+            className={`w-6 h-6 rounded-full font-mono text-[11px] font-bold transition-colors ${
+              ws.current === i
+                ? "bg-[#FB923C] text-[#050507]"
+                : "text-[#71717A] hover:text-white hover:bg-white/[0.08]"
+            }`}
+          >
+            {i + 1}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * 1c. Top-Right Micro-Pill: Live CPU · RAM · Temp Telemetry
+ */
+export function CornerTelemetryWindow() {
+  const [tel, setTel] = useState<MiniTelemetry | null>(null);
+  const [cpuTemp, setCpuTemp] = useState<number>(0);
+
+  useEffect(() => {
+    const pull = () => {
+      api.getMiniTelemetry().then(setTel).catch(() => {});
+      api
+        .perfGetTelemetry()
+        .then((p) => setCpuTemp(Math.round(p.cpuTempC || 0)))
+        .catch(() => {});
+    };
+    pull();
+    const id = setInterval(pull, 2200);
+    return () => clearInterval(id);
+  }, []);
+
+  return (
+    <div className="w-full h-full flex items-center justify-center select-none bg-transparent">
+      <div className="h-[34px] px-3 rounded-full bg-[#0A0A0E]/[0.92] border border-white/[0.12] border-t-white/[0.2] shadow-[0_12px_32px_rgba(0,0,0,0.72)] flex items-center gap-2 font-mono text-[11px] tabular">
+        <button
+          type="button"
+          data-testid="corner-tel-cpu"
+          title="Mở Task Manager"
+          onClick={() => api.focusMainModule("taskmgr").catch(() => {})}
+          className="text-[#34D399] font-bold hover:underline"
+        >
+          CPU {tel ? `${Math.round(tel.cpuPercent)}%` : "—"}
+        </button>
+        <span className="text-[#52525B]">·</span>
+        <button
+          type="button"
+          data-testid="corner-tel-ram"
+          title="Mở Task Manager"
+          onClick={() => api.focusMainModule("taskmgr").catch(() => {})}
+          className="text-[#FB923C] font-bold hover:underline"
+        >
+          RAM {tel ? `${tel.memUsedGb.toFixed(1)}G` : "—"}
+        </button>
+        {cpuTemp > 0 && (
+          <>
+            <span className="text-[#52525B]">·</span>
+            <button
+              type="button"
+              data-testid="corner-tel-temp"
+              title="Mở Hiệu năng"
+              onClick={() => api.togglePerfBento().catch(() => {})}
+              className="text-[#D4D4D8] hover:text-white"
+            >
+              {cpuTemp}°C
+            </button>
+          </>
+        )}
       </div>
     </div>
   );
@@ -372,7 +520,7 @@ export function NotchDrawerWindow() {
   };
 
   return (
-    <div className="w-full h-full rounded-[20px] bg-[#0A0A0D]/[0.96] border border-white/[0.13] border-t-[#FB923C]/45 p-3.5 flex flex-col justify-between gap-2.5 select-none">
+    <div className="w-full h-full rounded-[20px] bg-[#0A0A0D]/[0.96] border border-white/[0.13] border-b-[#FB923C]/45 p-3.5 flex flex-col justify-between gap-2.5 select-none">
       {/* Row 1: Pinned Apps + Running Windows + Core Tools */}
       <div className="flex items-center justify-between gap-2">
         <div className="flex-1 min-w-0 flex items-center gap-1.5 overflow-x-auto py-0.5">
@@ -480,56 +628,83 @@ export function NotchDrawerWindow() {
 }
 
 /**
- * 3. Style 5 — Desktop Editorial Clock (sits cleanly behind apps)
+ * 3. Mẫu 1 — Center Editorial Desktop Clock (Clean smooth sans-serif, centered on screen)
  */
+const WEEKDAYS_UPPER_VI = [
+  "CHỦ NHẬT",
+  "THỨ HAI",
+  "THỨ BA",
+  "THỨ TƯ",
+  "THỨ NĂM",
+  "THỨ SÁU",
+  "THỨ BẢY",
+];
+
 export function DesktopClockWindow() {
   const [now, setNow] = useState(() => new Date());
+  const [showSecs, setShowSecs] = useState(true);
 
   useEffect(() => {
-    const id = setInterval(() => setNow(new Date()), 5000);
-    return () => clearInterval(id);
+    const id = setInterval(() => setNow(new Date()), 1000);
+    api
+      .getIslandConfig()
+      .then((c) => setShowSecs(c.showClockSeconds))
+      .catch(() => {});
+    let unlisten: (() => void) | undefined;
+    try {
+      listen<IslandConfig>("island-config-changed", (e) => {
+        if (e.payload) setShowSecs(e.payload.showClockSeconds);
+      })
+        .then((fn) => {
+          unlisten = fn;
+        })
+        .catch(() => {});
+    } catch {
+      // browser preview
+    }
+    return () => {
+      clearInterval(id);
+      unlisten?.();
+    };
   }, []);
 
-  const hours = String(now.getHours()).padStart(2, "0");
-  const mins = String(now.getMinutes()).padStart(2, "0");
-  const dateText = now.toLocaleDateString("vi-VN", {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-  });
-  const greeting =
-    now.getHours() < 12
-      ? "Chào buổi sáng"
-      : now.getHours() < 18
-      ? "Chào buổi chiều"
-      : "Chào buổi tối";
+  const pad = (n: number) => String(n).padStart(2, "0");
+  const hours = pad(now.getHours());
+  const mins = pad(now.getMinutes());
+  const secs = pad(now.getSeconds());
+  const weekday = WEEKDAYS_UPPER_VI[now.getDay()] ?? "";
+  const dateLine = `${weekday} · ${now.getDate()} THÁNG ${now.getMonth() + 1} · ${now.getFullYear()}`;
 
   return (
-    <div className="w-full h-full flex flex-col items-start justify-center select-none px-4">
-      <div
-        className="font-extralight tracking-[-4px] leading-none text-[108px] text-[#FAFAFA] tabular pointer-events-none"
-        style={{ filter: "drop-shadow(0 18px 40px rgba(0,0,0,0.65))" }}
-      >
-        {hours}:{mins}
-      </div>
-      <div className="mt-3 flex items-center gap-3 text-[14px] text-[#D4D4D8] pointer-events-none">
-        <span className="capitalize">{dateText}</span>
-        <span className="opacity-35">•</span>
-        <span className="text-[#FB923C] font-medium">{greeting}, Chủ nhân</span>
-      </div>
+    <div className="w-full h-full flex flex-col items-center justify-center text-center select-none px-4">
       <button
         type="button"
         data-testid="desktop-clock-search"
+        title="Bấm để mở Tìm kiếm (Super)"
         onClick={() => api.toggleHud("spotlight").catch(() => {})}
-        className="no-drag mt-5 w-[380px] max-w-full h-10 px-4 rounded-full bg-[#0A0A0D]/80 hover:bg-[#141418]/90 border border-white/[0.12] flex items-center justify-between text-[12.5px] text-[#A1A1AA] transition-all"
+        className="no-drag group flex flex-col items-center focus:outline-none"
       >
-        <span className="flex items-center gap-2.5">
-          <Search className="w-3.5 h-3.5 text-[#FB923C]" />
-          <span>Tìm kiếm...</span>
-        </span>
-        <span className="font-mono text-[10.5px] px-2 py-0.5 rounded-full bg-white/[0.08] text-[#FAFAFA]">
-          Super
-        </span>
+        <div
+          className="font-extralight leading-none text-[120px] text-[#FAFAFA] tracking-[-0.02em] flex items-start"
+          style={{
+            fontVariantNumeric: "tabular-nums",
+            filter: "drop-shadow(0 18px 42px rgba(0,0,0,0.68))",
+          }}
+        >
+          <span>{hours}</span>
+          <span className="mx-1.5 -mt-2 text-[#FB923C] opacity-85">:</span>
+          <span>{mins}</span>
+          {showSecs && (
+            <span className="text-[32px] font-light text-[#9CA3AF] mt-2 ml-2">{secs}</span>
+          )}
+        </div>
+        <div className="mt-4 text-[13px] font-semibold tracking-[0.2em] text-[#FB923C]">
+          {dateLine}
+        </div>
+        <div className="mt-3 flex items-center gap-2 text-[14px] text-[#D4D4D8] group-hover:text-white transition-colors">
+          <span className="w-1.5 h-1.5 rounded-full bg-[#FB923C] shadow-[0_0_8px_#FB923C]" />
+          <span>Chủ nhân</span>
+        </div>
       </button>
     </div>
   );

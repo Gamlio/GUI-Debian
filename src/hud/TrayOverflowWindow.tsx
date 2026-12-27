@@ -75,7 +75,7 @@ export function TrayOverflowWindow() {
   };
 
   return (
-    <div className="w-full h-full rounded-2xl bg-[#0A0A0D]/[0.97] border border-white/[0.14] border-t-[#FB923C]/45 flex flex-col overflow-hidden select-none">
+    <div className="w-full h-full rounded-2xl bg-[#0A0A0D]/[0.97] border border-white/[0.14] border-b-[#34D399]/45 flex flex-col overflow-hidden select-none">
       <div className="px-3.5 py-2.5 border-b border-white/[0.08] flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <span className="w-2 h-2 rounded-full bg-[#34D399] shadow-[0_0_8px_#34D399]" />

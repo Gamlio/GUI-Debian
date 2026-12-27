@@ -1,0 +1,14 @@
+[SddmGreeterTheme]
+Name=Aether Debian (Typo Minimal)
+Description=Leica Matte Ink & Copper Minimal Boot Login Theme synced 1:1 with Aether Lock Screen
+Author=Aether
+Copyright=(c) 2026 Aether
+License=MIT
+Type=sddm-theme
+Version=1.0
+Website=https://github.com/Gamlio/GUI-Debian
+Screenshot=
+MainScript=Main.qml
+ConfigFile=theme.conf
+TranslationsDirectory=
+QtVersion=5

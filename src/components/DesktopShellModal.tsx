@@ -176,7 +176,7 @@ export function DesktopShellModal({
   }[] = [
     {
       id: "island",
-      label: "Thanh Zen Notch",
+      label: "Thanh Dock đáy",
       on: status.islandOpen,
       onClick: () => toggleOne("island"),
     },
@@ -188,7 +188,7 @@ export function DesktopShellModal({
     },
     {
       id: "workspaces",
-      label: "Chuyển Workspace",
+      label: "Góc trên: Workspace",
       on: islandCfg.showWorkspaces,
       onClick: () => saveCfg({ ...islandCfg, showWorkspaces: !islandCfg.showWorkspaces }),
     },
@@ -206,13 +206,13 @@ export function DesktopShellModal({
     },
     {
       id: "hide_btn",
-      label: "Nút ẩn Notch",
+      label: "Nút ẩn Dock",
       on: islandCfg.showHideButton,
       onClick: () => saveCfg({ ...islandCfg, showHideButton: !islandCfg.showHideButton }),
     },
     {
       id: "tel_pill",
-      label: "Chỉ số CPU · RAM",
+      label: "Góc trên: CPU · RAM",
       on: islandCfg.showTelemetryPill,
       onClick: () => saveCfg({ ...islandCfg, showTelemetryPill: !islandCfg.showTelemetryPill }),
     },
@@ -224,7 +224,7 @@ export function DesktopShellModal({
     },
     {
       id: "desktop_clock",
-      label: "Đồng hồ Desktop",
+      label: "Đồng hồ giữa nền",
       on: status.clockOpen,
       onClick: () => toggleOne("desktop_clock"),
     },
@@ -259,7 +259,7 @@ export function DesktopShellModal({
             </div>
             <div className="flex items-center gap-2.5">
               <span className="text-[14.5px] font-semibold text-[#FAFAFA]">
-                Cài đặt Desktop · Zen Notch
+                Cài đặt Desktop
               </span>
               <span className="px-2 py-0.5 rounded-full bg-white/[0.05] border border-white/[0.08] font-mono text-[10px] text-[#34D399]">
                 {status.sessionName}

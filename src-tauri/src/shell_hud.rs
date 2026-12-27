@@ -1,6 +1,8 @@
-//! Debian Zen Notch Desktop Shell & EWMH Window Manager Integration:
-//! - Style 5 Zen Notch geometry: single ultra-compact top-center Dynamic Notch (`island`) + expandable `notch_drawer`
-//! - Fullscreen & manual-collapse auto-hide with top-center edge mouse peek (`y <= 3`)
+//! Debian Aether Desktop Shell (Mẫu 1 — Bottom Pure Capsule + Center Clock + Top Corner Pills + Split Wi-Fi/Audio):
+//! - Bottom-Center Floating Capsule (`island`, no redundant clock!) + Slide-up `notch_drawer`
+//! - Top-Left Workspace Micro-Pill (`corner_ws`) + Top-Right Telemetry Micro-Pill (`corner_tel`)
+//! - Center Desktop Clock (`desktop_clock`) + Dedicated `wifi_flyout` & `audio_flyout`
+//! - Fullscreen & manual-collapse auto-hide with bottom-edge mouse peek (`y >= screen_h - 4`)
 //! - Real X11/EWMH window switcher (`wmctrl` / `xdotool` / `xprop`), installed `.desktop` search,
 //!   4K wallpaper sync (`feh` / `gsettings` / `plasma-apply-wallpaperimage`), and Freedesktop autostart
 
@@ -183,7 +185,7 @@ pub fn activate_window_linux(wid: isize) -> Result<(), String> {
     Ok(())
 }
 
-fn check_fullscreen_and_top_cursor_linux() -> (bool, bool, bool) {
+fn check_fullscreen_and_bottom_cursor_linux(screen_h: f64) -> (bool, bool, bool) {
     let mut is_fs = false;
     if let Some(wid) = active_x11_window_id() {
         if let Ok(out) = Command::new("xprop")
@@ -197,32 +199,32 @@ fn check_fullscreen_and_top_cursor_linux() -> (bool, bool, bool) {
         }
     }
 
-    let mut near_top_edge = false;
-    let mut in_notch_zone = false;
+    let sh = screen_h.round() as i32;
+    let mut near_bottom_edge = false;
+    let mut in_dock_zone = false;
     if let Ok(out) = Command::new("xdotool")
         .args(["getmouselocation", "--shell"])
         .output()
     {
         if out.status.success() {
             let txt = String::from_utf8_lossy(&out.stdout);
-            let mut y = 999i32;
+            let mut y = 0i32;
             for line in txt.lines() {
                 if let Some(v) = line.strip_prefix("Y=") {
-                    y = v.trim().parse::<i32>().unwrap_or(999);
+                    y = v.trim().parse::<i32>().unwrap_or(0);
                 }
             }
-            near_top_edge = y <= 3;
-            in_notch_zone = y <= 54;
+            near_bottom_edge = y >= (sh - 4).max(0);
+            in_dock_zone = y >= (sh - 82).max(0);
         }
     }
-    (is_fs, near_top_edge, in_notch_zone)
+    (is_fs, near_bottom_edge, in_dock_zone)
 }
 
 static MANUAL_ISLAND_HIDDEN: AtomicBool = AtomicBool::new(false);
 static LAST_MANUAL_HIDE: OnceLock<Mutex<Option<std::time::Instant>>> = OnceLock::new();
 static LAST_OVERLAY_BLUR: OnceLock<Mutex<Option<(String, std::time::Instant)>>> = OnceLock::new();
 static LAST_OVERLAY_OPEN: OnceLock<Mutex<Option<(String, std::time::Instant)>>> = OnceLock::new();
-static LAST_FLYOUT_TAB: OnceLock<Mutex<String>> = OnceLock::new();
 
 fn record_overlay_open(label: &str) {
     if let Ok(mut g) = LAST_OVERLAY_OPEN.get_or_init(|| Mutex::new(None)).lock() {
@@ -259,29 +261,18 @@ fn blurred_recently(label: &str, within_ms: u128) -> bool {
     false
 }
 
-fn set_last_flyout_tab(tab: &str) {
-    if let Ok(mut g) = LAST_FLYOUT_TAB
-        .get_or_init(|| Mutex::new("wifi".into()))
-        .lock()
-    {
-        *g = tab.to_string();
-    }
-}
-
-fn get_last_flyout_tab() -> String {
-    LAST_FLYOUT_TAB
-        .get_or_init(|| Mutex::new("wifi".into()))
-        .lock()
-        .map(|g| g.clone())
-        .unwrap_or_else(|_| "wifi".into())
-}
-
 pub fn collapse_island_manual(app: &AppHandle) {
     MANUAL_ISLAND_HIDDEN.store(true, Ordering::SeqCst);
     if let Ok(mut g) = LAST_MANUAL_HIDE.get_or_init(|| Mutex::new(None)).lock() {
         *g = Some(std::time::Instant::now());
     }
-    for m in ["notch_drawer", "tray_overflow", "quick_flyout", "perf_bento"] {
+    for m in [
+        "notch_drawer",
+        "tray_overflow",
+        "wifi_flyout",
+        "audio_flyout",
+        "perf_bento",
+    ] {
         if let Some(mw) = app.get_webview_window(m) {
             let _ = mw.hide();
         }
@@ -289,7 +280,7 @@ pub fn collapse_island_manual(app: &AppHandle) {
     if let Some(island) = app.get_webview_window("island") {
         let _ = island.hide();
     }
-    log_line("zen notch collapsed manually");
+    log_line("bottom dock collapsed manually");
 }
 
 pub fn sync_island_fullscreen_state(app: &AppHandle, hidden_by_fs: &AtomicBool) {
@@ -311,7 +302,8 @@ pub fn sync_island_fullscreen_state(app: &AppHandle, hidden_by_fs: &AtomicBool) 
         "spotlight",
         "notch_drawer",
         "tray_overflow",
-        "quick_flyout",
+        "wifi_flyout",
+        "audio_flyout",
         "perf_bento",
     ]
     .iter()
@@ -321,7 +313,8 @@ pub fn sync_island_fullscreen_state(app: &AppHandle, hidden_by_fs: &AtomicBool) 
             .unwrap_or(false)
     });
 
-    let (is_fs, near_top_edge, in_notch_zone) = check_fullscreen_and_top_cursor_linux();
+    let (_, screen_h) = monitor_logical_size(app);
+    let (is_fs, near_bottom_edge, in_dock_zone) = check_fullscreen_and_bottom_cursor_linux(screen_h);
 
     if MANUAL_ISLAND_HIDDEN.load(Ordering::SeqCst) {
         let grace_ok = LAST_MANUAL_HIDE
@@ -330,7 +323,7 @@ pub fn sync_island_fullscreen_state(app: &AppHandle, hidden_by_fs: &AtomicBool) 
             .ok()
             .and_then(|g| g.map(|ts| ts.elapsed().as_millis() >= 900))
             .unwrap_or(true);
-        if overlay_open || (grace_ok && near_top_edge) {
+        if overlay_open || (grace_ok && near_bottom_edge) {
             MANUAL_ISLAND_HIDDEN.store(false, Ordering::SeqCst);
             hidden_by_fs.store(false, Ordering::SeqCst);
             let _ = island.show();
@@ -342,18 +335,34 @@ pub fn sync_island_fullscreen_state(app: &AppHandle, hidden_by_fs: &AtomicBool) 
     let was_hidden = hidden_by_fs.load(Ordering::SeqCst);
     if is_fs && !overlay_open {
         if was_hidden {
-            if near_top_edge {
+            if near_bottom_edge {
                 let _ = island.show();
                 let _ = island.set_always_on_top(true);
                 hidden_by_fs.store(false, Ordering::SeqCst);
             }
-        } else if !in_notch_zone {
+        } else if !in_dock_zone {
             let _ = island.hide();
+            for c in ["corner_ws", "corner_tel"] {
+                if let Some(cw) = app.get_webview_window(c) {
+                    let _ = cw.hide();
+                }
+            }
             hidden_by_fs.store(true, Ordering::SeqCst);
         }
     } else if was_hidden {
         let _ = island.show();
         let _ = island.set_always_on_top(true);
+        let cfg = crate::taskbar_v2::load_island_config_sync();
+        if cfg.show_workspaces {
+            if let Some(cw) = app.get_webview_window("corner_ws") {
+                let _ = cw.show();
+            }
+        }
+        if cfg.show_telemetry_pill {
+            if let Some(ct) = app.get_webview_window("corner_tel") {
+                let _ = ct.show();
+            }
+        }
         hidden_by_fs.store(false, Ordering::SeqCst);
     }
 }
@@ -362,6 +371,23 @@ pub fn is_lock_curtain_visible(app: &AppHandle) -> bool {
     app.get_webview_window("lock_curtain")
         .and_then(|w| w.is_visible().ok())
         .unwrap_or(false)
+}
+
+fn hide_other_overlays(app: &AppHandle, keep: &str) {
+    for m in [
+        "spotlight",
+        "notch_drawer",
+        "tray_overflow",
+        "wifi_flyout",
+        "audio_flyout",
+        "perf_bento",
+    ] {
+        if m != keep {
+            if let Some(mw) = app.get_webview_window(m) {
+                let _ = mw.hide();
+            }
+        }
+    }
 }
 
 pub fn toggle_notch_drawer(app: &AppHandle) -> Result<bool, String> {
@@ -379,11 +405,7 @@ pub fn toggle_notch_drawer(app: &AppHandle) -> Result<bool, String> {
         if blurred_recently("notch_drawer", 240) {
             return Ok(false);
         }
-        for m in ["spotlight", "tray_overflow", "quick_flyout", "perf_bento"] {
-            if let Some(mw) = app.get_webview_window(m) {
-                let _ = mw.hide();
-            }
-        }
+        hide_other_overlays(app, "notch_drawer");
         record_overlay_open("notch_drawer");
         let _ = win.show();
         let _ = win.set_always_on_top(true);
@@ -401,45 +423,83 @@ pub fn hide_notch_drawer(app: &AppHandle) {
     }
 }
 
-pub fn open_quick_flyout(app: &AppHandle, tab: &str) -> Result<bool, String> {
+pub fn toggle_wifi_flyout(app: &AppHandle) -> Result<bool, String> {
     if is_lock_curtain_visible(app) {
         return Ok(false);
     }
-    let clean_tab = if tab == "audio" { "audio" } else { "wifi" };
-    let prev_tab = get_last_flyout_tab();
-    if app.get_webview_window("quick_flyout").is_none() {
-        let _ = ensure_hud_window(app, "quick_flyout", false)?;
+    if app.get_webview_window("wifi_flyout").is_none() {
+        let _ = ensure_hud_window(app, "wifi_flyout", false)?;
     }
-    if let Some(win) = app.get_webview_window("quick_flyout") {
-        let visible = win.is_visible().unwrap_or(false);
-        if visible && prev_tab == clean_tab {
+    if let Some(win) = app.get_webview_window("wifi_flyout") {
+        if win.is_visible().unwrap_or(false) {
             let _ = win.hide();
             return Ok(false);
         }
-        if !visible && prev_tab == clean_tab && blurred_recently("quick_flyout", 240) {
+        if blurred_recently("wifi_flyout", 240) {
             return Ok(false);
         }
-        for m in ["spotlight", "notch_drawer", "tray_overflow", "perf_bento"] {
-            if let Some(mw) = app.get_webview_window(m) {
-                let _ = mw.hide();
-            }
-        }
-        set_last_flyout_tab(clean_tab);
-        record_overlay_open("quick_flyout");
+        hide_other_overlays(app, "wifi_flyout");
+        record_overlay_open("wifi_flyout");
         let _ = win.show();
         let _ = win.set_always_on_top(true);
         let _ = win.set_focus();
-        let _ = win.emit("quick_flyout-opened", clean_tab);
-        log_line(&format!("quick_flyout opened (tab={})", clean_tab));
+        let _ = win.emit("wifi_flyout-opened", ());
+        log_line("wifi_flyout opened");
         return Ok(true);
     }
     Ok(false)
 }
 
-pub fn hide_quick_flyout(app: &AppHandle) {
-    if let Some(win) = app.get_webview_window("quick_flyout") {
+pub fn hide_wifi_flyout(app: &AppHandle) {
+    if let Some(win) = app.get_webview_window("wifi_flyout") {
         let _ = win.hide();
     }
+}
+
+pub fn toggle_audio_flyout(app: &AppHandle) -> Result<bool, String> {
+    if is_lock_curtain_visible(app) {
+        return Ok(false);
+    }
+    if app.get_webview_window("audio_flyout").is_none() {
+        let _ = ensure_hud_window(app, "audio_flyout", false)?;
+    }
+    if let Some(win) = app.get_webview_window("audio_flyout") {
+        if win.is_visible().unwrap_or(false) {
+            let _ = win.hide();
+            return Ok(false);
+        }
+        if blurred_recently("audio_flyout", 240) {
+            return Ok(false);
+        }
+        hide_other_overlays(app, "audio_flyout");
+        record_overlay_open("audio_flyout");
+        let _ = win.show();
+        let _ = win.set_always_on_top(true);
+        let _ = win.set_focus();
+        let _ = win.emit("audio_flyout-opened", ());
+        log_line("audio_flyout opened");
+        return Ok(true);
+    }
+    Ok(false)
+}
+
+pub fn hide_audio_flyout(app: &AppHandle) {
+    if let Some(win) = app.get_webview_window("audio_flyout") {
+        let _ = win.hide();
+    }
+}
+
+pub fn open_quick_flyout(app: &AppHandle, tab: &str) -> Result<bool, String> {
+    if tab == "audio" {
+        toggle_audio_flyout(app)
+    } else {
+        toggle_wifi_flyout(app)
+    }
+}
+
+pub fn hide_quick_flyout(app: &AppHandle) {
+    hide_wifi_flyout(app);
+    hide_audio_flyout(app);
 }
 
 pub fn toggle_perf_bento(app: &AppHandle) -> Result<bool, String> {
@@ -457,11 +517,7 @@ pub fn toggle_perf_bento(app: &AppHandle) -> Result<bool, String> {
         if blurred_recently("perf_bento", 240) {
             return Ok(false);
         }
-        for m in ["spotlight", "notch_drawer", "tray_overflow", "quick_flyout"] {
-            if let Some(mw) = app.get_webview_window(m) {
-                let _ = mw.hide();
-            }
-        }
+        hide_other_overlays(app, "perf_bento");
         record_overlay_open("perf_bento");
         let _ = win.show();
         let _ = win.set_always_on_top(true);
@@ -494,11 +550,7 @@ pub fn toggle_tray_overflow(app: &AppHandle) -> Result<bool, String> {
         if blurred_recently("tray_overflow", 240) {
             return Ok(false);
         }
-        for m in ["spotlight", "notch_drawer", "quick_flyout", "perf_bento"] {
-            if let Some(mw) = app.get_webview_window(m) {
-                let _ = mw.hide();
-            }
-        }
+        hide_other_overlays(app, "tray_overflow");
         record_overlay_open("tray_overflow");
         let _ = win.show();
         let _ = win.set_always_on_top(true);
@@ -518,11 +570,7 @@ pub fn hide_tray_overflow(app: &AppHandle) {
 
 pub fn set_spotlight_visible(app: &AppHandle, show: bool) {
     if show {
-        for other in ["notch_drawer", "tray_overflow", "quick_flyout", "perf_bento"] {
-            if let Some(w) = app.get_webview_window(other) {
-                let _ = w.hide();
-            }
-        }
+        hide_other_overlays(app, "spotlight");
         if let Some(win) = app.get_webview_window("spotlight") {
             record_overlay_open("spotlight");
             let _ = win.show();
@@ -541,9 +589,12 @@ pub fn set_lock_curtain_visible(app: &AppHandle, show: bool) {
             "spotlight",
             "notch_drawer",
             "tray_overflow",
-            "quick_flyout",
+            "wifi_flyout",
+            "audio_flyout",
             "perf_bento",
             "desktop_clock",
+            "corner_ws",
+            "corner_tel",
             "island",
         ] {
             if let Some(w) = app.get_webview_window(lbl) {
@@ -574,11 +625,44 @@ pub fn set_lock_curtain_visible(app: &AppHandle, show: bool) {
             let _ = island.show();
             let _ = island.set_always_on_top(true);
         }
+        let cfg = crate::taskbar_v2::load_island_config_sync();
+        if cfg.show_workspaces {
+            if let Some(cw) = app.get_webview_window("corner_ws") {
+                let _ = cw.show();
+                let _ = cw.set_always_on_top(true);
+            }
+        }
+        if cfg.show_telemetry_pill {
+            if let Some(ct) = app.get_webview_window("corner_tel") {
+                let _ = ct.show();
+                let _ = ct.set_always_on_top(true);
+            }
+        }
         if let Some(clk) = app.get_webview_window("desktop_clock") {
             let _ = clk.show();
             let _ = clk.set_always_on_bottom(true);
         }
         log_line("lock_curtain unlocked");
+    }
+}
+
+pub fn sync_corner_pills_visibility(app: &AppHandle, cfg: &crate::taskbar_v2::IslandConfig) {
+    if is_lock_curtain_visible(app) {
+        return;
+    }
+    if let Some(cw) = app.get_webview_window("corner_ws") {
+        if cfg.show_workspaces {
+            let _ = cw.show();
+        } else {
+            let _ = cw.hide();
+        }
+    }
+    if let Some(ct) = app.get_webview_window("corner_tel") {
+        if cfg.show_telemetry_pill {
+            let _ = ct.show();
+        } else {
+            let _ = ct.hide();
+        }
     }
 }
 
@@ -706,12 +790,15 @@ fn monitor_logical_size(app: &AppHandle) -> (f64, f64) {
 pub fn ensure_hud_window(app: &AppHandle, kind: &str, auto_show: bool) -> Result<WebviewWindow, String> {
     let label = match kind {
         "island"
+        | "corner_ws"
+        | "corner_tel"
         | "notch_drawer"
         | "desktop_clock"
         | "spotlight"
         | "tray_overflow"
         | "lock_curtain"
-        | "quick_flyout"
+        | "wifi_flyout"
+        | "audio_flyout"
         | "perf_bento" => kind,
         _ => return Err(format!("HUD window không hợp lệ: {}", kind)),
     };
@@ -727,49 +814,54 @@ pub fn ensure_hud_window(app: &AppHandle, kind: &str, auto_show: bool) -> Result
     }
 
     let (screen_w, screen_h) = monitor_logical_size(app);
+    let dock_w = 680.0_f64.min(screen_w - 32.0);
+    let dock_h = 56.0;
+    let dock_margin = 16.0;
+    let dock_top = screen_h - dock_h - dock_margin;
+    let dock_right = (screen_w + dock_w) / 2.0;
 
-    // Style 5 — Zen Notch Layout (Single Top-Center Notch + Clean Drop-Down Overlays!)
+    // Mẫu 1 Approved Layout: Bottom Pure Capsule (No Clock) + Center Desktop Clock + 2 Top Corner Micro-Pills + Split Wi-Fi/Audio Slide-ups
     let (win_w, win_h, win_x, win_y, on_top, on_bottom) = match label {
-        "island" => {
-            let w = 620.0_f64.min(screen_w - 28.0);
-            let h = 42.0;
-            (w, h, (screen_w - w) / 2.0, 0.0, true, false)
+        "island" => (dock_w, dock_h, (screen_w - dock_w) / 2.0, dock_top, true, false),
+        "corner_ws" => (116.0, 36.0, 20.0, 14.0, true, false),
+        "corner_tel" => (248.0, 36.0, (screen_w - 248.0 - 20.0).max(140.0), 14.0, true, false),
+        "desktop_clock" => {
+            let w = 640.0_f64.min(screen_w - 40.0);
+            let h = 280.0;
+            (w, h, (screen_w - w) / 2.0, ((screen_h - h) * 0.43).max(80.0), false, true)
         }
         "notch_drawer" => {
-            let w = 620.0_f64.min(screen_w - 28.0);
-            let h = 148.0;
-            (w, h, (screen_w - w) / 2.0, 48.0, true, false)
-        }
-        "desktop_clock" => {
-            let w = 520.0;
-            let h = 250.0;
-            (w, h, 86.0, (screen_h * 0.25).max(110.0), false, true)
+            let w = 640.0_f64.min(screen_w - 28.0);
+            let h = 152.0;
+            (w, h, (screen_w - w) / 2.0, (dock_top - h - 10.0).max(56.0), true, false)
         }
         "spotlight" => {
             let w = 640.0_f64.min(screen_w - 40.0);
             let h = 496.0;
-            (w, h, (screen_w - w) / 2.0, 62.0, true, false)
+            (w, h, (screen_w - w) / 2.0, ((screen_h - h) * 0.36).max(58.0), true, false)
         }
         "tray_overflow" => {
-            let notch_w = 620.0_f64.min(screen_w - 28.0);
-            let notch_right = (screen_w + notch_w) / 2.0;
             let w = 348.0_f64.min(screen_w - 24.0);
-            let h = 412.0_f64.min(screen_h - 80.0);
-            let x = (notch_right - w).max(12.0).min(screen_w - w - 12.0);
-            (w, h, x, 48.0, true, false)
+            let h = 408.0_f64.min(screen_h - 110.0);
+            let x = (dock_right - w).max(12.0).min(screen_w - w - 12.0);
+            (w, h, x, (dock_top - h - 10.0).max(56.0), true, false)
         }
-        "quick_flyout" => {
-            let notch_w = 620.0_f64.min(screen_w - 28.0);
-            let notch_right = (screen_w + notch_w) / 2.0;
-            let w = 382.0_f64.min(screen_w - 24.0);
-            let h = 472.0_f64.min(screen_h - 80.0);
-            let x = (notch_right - w).max(12.0).min(screen_w - w - 12.0);
-            (w, h, x, 48.0, true, false)
+        "wifi_flyout" => {
+            let w = 368.0_f64.min(screen_w - 24.0);
+            let h = 446.0_f64.min(screen_h - 110.0);
+            let x = (dock_right - w).max(12.0).min(screen_w - w - 12.0);
+            (w, h, x, (dock_top - h - 10.0).max(56.0), true, false)
+        }
+        "audio_flyout" => {
+            let w = 352.0_f64.min(screen_w - 24.0);
+            let h = 396.0_f64.min(screen_h - 110.0);
+            let x = (dock_right - w).max(12.0).min(screen_w - w - 12.0);
+            (w, h, x, (dock_top - h - 10.0).max(56.0), true, false)
         }
         "perf_bento" => {
             let w = 920.0_f64.min(screen_w - 32.0);
-            let h = 520.0_f64.min(screen_h - 80.0);
-            (w, h, (screen_w - w) / 2.0, 56.0, true, false)
+            let h = 520.0_f64.min(screen_h - 110.0);
+            (w, h, (screen_w - w) / 2.0, (dock_top - h - 10.0).max(56.0), true, false)
         }
         "lock_curtain" => (screen_w, screen_h, 0.0, 0.0, true, false),
         _ => (600.0, 400.0, 100.0, 100.0, true, false),
@@ -810,7 +902,8 @@ pub fn ensure_hud_window(app: &AppHandle, kind: &str, auto_show: bool) -> Result
     if label == "spotlight"
         || label == "notch_drawer"
         || label == "tray_overflow"
-        || label == "quick_flyout"
+        || label == "wifi_flyout"
+        || label == "audio_flyout"
         || label == "perf_bento"
     {
         let app_for_blur = app.clone();
@@ -828,7 +921,8 @@ pub fn ensure_hud_window(app: &AppHandle, kind: &str, auto_show: bool) -> Result
                     record_overlay_blur(&lbl);
                     match lbl.as_str() {
                         "notch_drawer" => hide_notch_drawer(&app_for_blur),
-                        "quick_flyout" => hide_quick_flyout(&app_for_blur),
+                        "wifi_flyout" => hide_wifi_flyout(&app_for_blur),
+                        "audio_flyout" => hide_audio_flyout(&app_for_blur),
                         "perf_bento" => hide_perf_bento(&app_for_blur),
                         "tray_overflow" => hide_tray_overflow(&app_for_blur),
                         _ => set_spotlight_visible(&app_for_blur, false),
@@ -881,7 +975,7 @@ pub fn toggle_hud_window_impl(app: &AppHandle, kind: &str) -> Result<bool, Strin
             set_spotlight_visible(app, true);
             return Ok(true);
         }
-        "island" | "desktop_clock" => {
+        "island" | "desktop_clock" | "corner_ws" | "corner_tel" => {
             if let Some(existing) = app.get_webview_window(kind) {
                 let _ = existing.close();
                 return Ok(false);
@@ -889,6 +983,8 @@ pub fn toggle_hud_window_impl(app: &AppHandle, kind: &str) -> Result<bool, Strin
             let _ = ensure_hud_window(app, kind, false)?;
             return Ok(true);
         }
+        "wifi_flyout" => return toggle_wifi_flyout(app),
+        "audio_flyout" => return toggle_audio_flyout(app),
         _ => Err(format!("HUD window không hợp lệ: {}", kind)),
     }
 }
@@ -897,11 +993,14 @@ pub fn set_desktop_bundle_linux(app: &AppHandle, enable: bool) -> Result<bool, S
     if enable {
         let _ = ensure_hud_window(app, "island", false);
         let _ = ensure_hud_window(app, "desktop_clock", false);
+        let _ = ensure_hud_window(app, "corner_ws", false);
+        let _ = ensure_hud_window(app, "corner_tel", false);
         for pre in [
             "notch_drawer",
             "spotlight",
             "tray_overflow",
-            "quick_flyout",
+            "wifi_flyout",
+            "audio_flyout",
             "perf_bento",
             "lock_curtain",
         ] {
@@ -909,7 +1008,7 @@ pub fn set_desktop_bundle_linux(app: &AppHandle, enable: bool) -> Result<bool, S
         }
         Ok(true)
     } else {
-        for w in ["island", "desktop_clock"] {
+        for w in ["island", "desktop_clock", "corner_ws", "corner_tel"] {
             if let Some(win) = app.get_webview_window(w) {
                 let _ = win.close();
             }
@@ -918,7 +1017,8 @@ pub fn set_desktop_bundle_linux(app: &AppHandle, enable: bool) -> Result<bool, S
             "notch_drawer",
             "spotlight",
             "tray_overflow",
-            "quick_flyout",
+            "wifi_flyout",
+            "audio_flyout",
             "perf_bento",
             "lock_curtain",
         ] {

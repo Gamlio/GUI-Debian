@@ -138,7 +138,11 @@ export const api = {
   audioOpenMixer: () => invoke<void>("cmd_audio_open_mixer"),
   audioOpenEq: () => invoke<void>("cmd_audio_open_eq"),
 
-  // Quick Flyout (Wi-Fi + Audio)
+  // Dedicated Separate Flyouts (Wi-Fi ONLY & Audio ONLY)
+  toggleWifiFlyout: () => invoke<boolean>("cmd_toggle_wifi_flyout"),
+  hideWifiFlyout: () => invoke<void>("cmd_hide_wifi_flyout"),
+  toggleAudioFlyout: () => invoke<boolean>("cmd_toggle_audio_flyout"),
+  hideAudioFlyout: () => invoke<void>("cmd_hide_audio_flyout"),
   openQuickFlyout: (tab: "wifi" | "audio") => invoke<boolean>("cmd_open_quick_flyout", { tab }),
   hideQuickFlyout: () => invoke<void>("cmd_hide_quick_flyout"),
   getWifiOverview: (rescan = false) => invoke<WifiOverview>("cmd_get_wifi_overview", { rescan }),

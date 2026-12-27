@@ -114,7 +114,7 @@ export function PerfBentoWindow() {
   const quickEqs = ["flat", "cinema", "fps", "night"];
 
   return (
-    <div className="w-full h-full rounded-[22px] bg-[#0A0A0D]/[0.97] border border-white/[0.14] border-t-[#FB923C]/45 flex flex-col overflow-hidden select-none p-4 gap-3">
+    <div className="w-full h-full rounded-[22px] bg-[#0A0A0D]/[0.97] border border-white/[0.14] border-b-[#FB923C]/45 flex flex-col overflow-hidden select-none p-4 gap-3">
       {/* Header */}
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-3 min-w-0">

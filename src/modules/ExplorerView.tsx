@@ -52,16 +52,16 @@ interface TabState {
 type SortKey = "name" | "size" | "modified" | "type";
 
 function categoryIcon(entry: { isDir: boolean; category?: string }) {
-  if (entry.isDir) return <Folder className="w-4 h-4 text-[#8AB4F8] shrink-0" />;
+  if (entry.isDir) return <Folder className="w-4 h-4 text-[#FB923C] shrink-0" />;
   switch (entry.category) {
     case "code":
-      return <FileCode2 className="w-4 h-4 text-[#E2C285] shrink-0" />;
+      return <FileCode2 className="w-4 h-4 text-[#34D399] shrink-0" />;
     case "image":
       return <FileImage className="w-4 h-4 text-[#A5B4FC] shrink-0" />;
     case "video":
       return <FileVideo className="w-4 h-4 text-[#C4B5FD] shrink-0" />;
     case "audio":
-      return <FileMusic className="w-4 h-4 text-[#E2C285] shrink-0" />;
+      return <FileMusic className="w-4 h-4 text-[#34D399] shrink-0" />;
     case "archive":
       return <FileArchive className="w-4 h-4 text-[#D6B88D] shrink-0" />;
     case "doc":
@@ -209,7 +209,7 @@ function ExplorerPane({
       onMouseDown={onActivate}
       className={`flex flex-col flex-1 min-w-0 min-h-0 rounded-2xl border transition-colors overflow-hidden ${
         active
-          ? "border-[#8AB4F8]/25 bg-white/[0.025]"
+          ? "border-[#FB923C]/25 bg-white/[0.025]"
           : "border-white/[0.06] bg-white/[0.015]"
       }`}
     >
@@ -240,7 +240,7 @@ function ExplorerPane({
                 setPathDraft(path);
               }
             }}
-            className="flex-1 min-w-0 h-8 px-3 rounded-xl bg-black/40 border border-[#8AB4F8]/45 font-mono text-[12px] text-white outline-none"
+            className="flex-1 min-w-0 h-8 px-3 rounded-xl bg-black/40 border border-[#FB923C]/45 font-mono text-[12px] text-white outline-none"
           />
         ) : (
           <div
@@ -267,8 +267,8 @@ function ExplorerPane({
           </div>
         )}
 
-        <div className="flex items-center gap-1.5 bg-white/[0.035] border border-white/[0.07] rounded-full px-3 h-8 w-52 shrink-0 focus-within:border-[#8AB4F8]/45">
-          <Search className="w-3.5 h-3.5 text-[#8AB4F8] shrink-0" />
+        <div className="flex items-center gap-1.5 bg-white/[0.035] border border-white/[0.07] rounded-full px-3 h-8 w-52 shrink-0 focus-within:border-[#FB923C]/45">
+          <Search className="w-3.5 h-3.5 text-[#FB923C] shrink-0" />
           <input
             value={filterText}
             onChange={(e) => {
@@ -285,7 +285,7 @@ function ExplorerPane({
             <button
               type="button"
               onClick={runDeepSearch}
-              className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-[#8AB4F8]/18 text-[#BFDBFE]"
+              className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-[#FB923C]/18 text-[#BFDBFE]"
             >
               {deepSearching ? "..." : "Sâu"}
             </button>
@@ -294,7 +294,7 @@ function ExplorerPane({
       </div>
 
       {deepHits !== null && (
-        <div className="px-3.5 py-1.5 bg-[#8AB4F8]/10 border-b border-[#8AB4F8]/20 flex items-center justify-between text-[11.5px]">
+        <div className="px-3.5 py-1.5 bg-[#FB923C]/10 border-b border-[#FB923C]/20 flex items-center justify-between text-[11.5px]">
           <span className="text-[#DBEAFE]">
             Tìm sâu Rust <code>nucleo</code>: <strong>{deepHits.length}</strong> mục khớp &ldquo;{filterText}&rdquo;
           </span>
@@ -311,7 +311,7 @@ function ExplorerPane({
       {/* Listing */}
       <div className="flex-1 overflow-y-auto min-h-0">
         {error ? (
-          <div className="p-6 text-[13px] text-[#F28B82]">{error}</div>
+          <div className="p-6 text-[13px] text-[#F87171]">{error}</div>
         ) : deepHits !== null ? (
           <div className="p-2 space-y-0.5">
             {deepHits.map((hit) => (
@@ -334,7 +334,7 @@ function ExplorerPane({
                 }
                 className={`px-3 py-2 rounded-xl flex items-center justify-between cursor-pointer text-[12.5px] ${
                   selectedPath === hit.path
-                    ? "bg-[#8AB4F8]/14 shadow-[inset_0_0_0_1px_rgba(138,180,248,0.28)]"
+                    ? "bg-[#FB923C]/14 shadow-[inset_0_0_0_1px_rgba(251,146,60,0.28)]"
                     : "hover:bg-white/[0.04]"
                 }`}
               >
@@ -380,7 +380,7 @@ function ExplorerPane({
                     }}
                     className={`grid grid-cols-[1fr_76px_96px_132px] items-center px-3 py-2 rounded-xl text-[12.5px] cursor-pointer transition-colors ${
                       isSel
-                        ? "bg-[#8AB4F8]/[0.14] text-white shadow-[inset_0_0_0_1px_rgba(138,180,248,0.28)]"
+                        ? "bg-[#FB923C]/[0.14] text-white shadow-[inset_0_0_0_1px_rgba(251,146,60,0.28)]"
                         : "text-[#E5E7EB] hover:bg-white/[0.04]"
                     } ${entry.isHidden ? "opacity-60" : ""}`}
                   >
@@ -421,7 +421,7 @@ function ExplorerPane({
                   }}
                   className={`p-3 rounded-2xl flex flex-col items-center text-center gap-2 cursor-pointer transition-colors ${
                     isSel
-                      ? "bg-[#8AB4F8]/15 shadow-[inset_0_0_0_1px_rgba(138,180,248,0.3)] text-white"
+                      ? "bg-[#FB923C]/15 shadow-[inset_0_0_0_1px_rgba(251,146,60,0.3)] text-white"
                       : "bg-white/[0.025] hover:bg-white/[0.055] text-[#E5E7EB]"
                   }`}
                 >
@@ -446,7 +446,7 @@ function ExplorerPane({
             ? "Đang tải..."
             : `${listing?.totalDirs ?? 0} thư mục · ${listing?.totalFiles ?? 0} tệp`}
         </span>
-        <span className="text-[#8AB4F8]/85">
+        <span className="text-[#FB923C]/85">
           {paneId === "left" ? "Pane 1" : "Pane 2"} · {listing ? `${listing.elapsedMs} ms` : ""}
         </span>
       </div>
@@ -666,7 +666,7 @@ export function ExplorerView({
                     : "bg-white/[0.02] border-transparent text-[#9CA3AF] hover:bg-white/[0.055]"
                 }`}
               >
-                <Folder className="w-3 h-3 text-[#8AB4F8]" />
+                <Folder className="w-3 h-3 text-[#FB923C]" />
                 <span className="max-w-[130px] truncate">{folderLabel(t.path)}</span>
                 {tabs.length > 1 && (
                   <button
@@ -702,14 +702,14 @@ export function ExplorerView({
             }}
             className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.085] border border-white/[0.07] text-[12px]"
           >
-            <FolderPlus className="w-3.5 h-3.5 text-[#E2C285]" /> Tạo mới
+            <FolderPlus className="w-3.5 h-3.5 text-[#34D399]" /> Tạo mới
           </button>
           <button
             type="button"
             onClick={() => setDualPane((v) => !v)}
             className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-[12px] transition-colors ${
               dualPane
-                ? "bg-[#8AB4F8]/16 border-[#8AB4F8]/35 text-white"
+                ? "bg-[#FB923C]/16 border-[#FB923C]/35 text-white"
                 : "bg-white/[0.04] border-white/[0.07] text-[#D1D5DB] hover:bg-white/[0.085]"
             }`}
           >
@@ -720,7 +720,7 @@ export function ExplorerView({
             onClick={() => setShowHidden((v) => !v)}
             className={`p-1.5 rounded-xl border ${
               showHidden
-                ? "bg-[#8AB4F8]/16 border-[#8AB4F8]/35 text-[#8AB4F8]"
+                ? "bg-[#FB923C]/16 border-[#FB923C]/35 text-[#FB923C]"
                 : "bg-white/[0.04] border-white/[0.07] text-[#9CA3AF]"
             }`}
           >
@@ -815,9 +815,9 @@ export function ExplorerView({
                   type="button"
                   onClick={handleComputeFolderSize}
                   disabled={calcLoading}
-                  className="w-full py-2 rounded-xl bg-[#8AB4F8]/12 hover:bg-[#8AB4F8]/20 border border-[#8AB4F8]/30 text-[#DBEAFE] text-[12px] flex items-center justify-center gap-1.5"
+                  className="w-full py-2 rounded-xl bg-[#FB923C]/12 hover:bg-[#FB923C]/20 border border-[#FB923C]/30 text-[#DBEAFE] text-[12px] flex items-center justify-center gap-1.5"
                 >
-                  <Sparkles className="w-3.5 h-3.5 text-[#E2C285]" />
+                  <Sparkles className="w-3.5 h-3.5 text-[#34D399]" />
                   {calcLoading
                     ? "Đang tính bằng Rust jwalk..."
                     : folderCalcSize
@@ -851,7 +851,7 @@ export function ExplorerView({
               {preview?.blake3Hash && (
                 <div className="px-3 py-1.5 rounded-xl bg-white/[0.03] border border-white/[0.06] font-mono text-[10.5px] text-[#9CA3AF] flex justify-between">
                   <span>BLAKE3</span>
-                  <span className="text-[#E2C285]">{preview.blake3Hash}</span>
+                  <span className="text-[#34D399]">{preview.blake3Hash}</span>
                 </div>
               )}
 
@@ -901,7 +901,7 @@ export function ExplorerView({
                 <button
                   type="button"
                   onClick={handleDeleteSelected}
-                  className="py-1.5 rounded-xl bg-[#F28B82]/14 hover:bg-[#F28B82]/25 text-[#F28B82] text-[11.5px] flex items-center justify-center gap-1"
+                  className="py-1.5 rounded-xl bg-[#F87171]/14 hover:bg-[#F87171]/25 text-[#F87171] text-[11.5px] flex items-center justify-center gap-1"
                 >
                   <Trash2 className="w-3 h-3" /> Xóa
                 </button>
@@ -909,7 +909,7 @@ export function ExplorerView({
             </>
           ) : (
             <div className="my-auto text-center space-y-2.5 px-3">
-              <div className="w-11 h-11 mx-auto rounded-2xl bg-white/[0.04] border border-white/[0.07] flex items-center justify-center text-[#8AB4F8]">
+              <div className="w-11 h-11 mx-auto rounded-2xl bg-white/[0.04] border border-white/[0.07] flex items-center justify-center text-[#FB923C]">
                 <FileCode2 className="w-5 h-5" />
               </div>
               <div className="text-[13.5px] font-semibold text-[#F4F4F6]">Quick Preview</div>
@@ -941,7 +941,7 @@ export function ExplorerView({
                 if (e.key === "Enter") handleConfirmModal();
                 else if (e.key === "Escape") setModalMode(null);
               }}
-              className="w-full h-9 px-3 rounded-xl bg-black/40 border border-[#8AB4F8]/45 text-[13px] text-white outline-none"
+              className="w-full h-9 px-3 rounded-xl bg-black/40 border border-[#FB923C]/45 text-[13px] text-white outline-none"
             />
             <div className="flex justify-end gap-2">
               <button
@@ -964,7 +964,7 @@ export function ExplorerView({
       )}
 
       {toast && (
-        <div className="fixed bottom-4 right-4 z-50 px-4 py-2.5 rounded-xl bg-[#12151E]/95 border border-[#8AB4F8]/35 text-[12px] text-[#E5E7EB] shadow-2xl">
+        <div className="fixed bottom-4 right-4 z-50 px-4 py-2.5 rounded-xl bg-[#12151E]/95 border border-[#FB923C]/35 text-[12px] text-[#E5E7EB] shadow-2xl">
           {toast}
         </div>
       )}

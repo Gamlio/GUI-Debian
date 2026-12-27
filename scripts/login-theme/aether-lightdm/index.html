@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Aether Debian Login</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    background: #050507; color: #FAFAFA;
+    font-family: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+    user-select: none;
+  }
+  .bg {
+    position: fixed; inset: 0;
+    background:
+      radial-gradient(ellipse 52% 44% at 50% 42%, rgba(251,146,60,0.08), transparent 64%),
+      linear-gradient(180deg, #050507 0%, #09090E 55%, #050507 100%);
+  }
+  .stage {
+    position: relative; z-index: 2; width: 100%; height: 100%;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    padding-bottom: 24px;
+  }
+  .date { font-size: 12px; font-weight: 600; letter-spacing: 0.24em; color: #FB923C; }
+  .clock {
+    margin-top: 8px; font-size: 118px; font-weight: 200; line-height: 1;
+    letter-spacing: -0.02em; font-variant-numeric: tabular-nums;
+    display: flex; align-items: center;
+  }
+  .colon { color: #FB923C; margin: 0 6px; margin-top: -10px; opacity: 0.9; }
+  .bar { width: 48px; height: 2px; border-radius: 99px; background: #FB923C; margin: 24px 0 16px; }
+  .owner { display: flex; align-items: center; gap: 8px; font-size: 15px; color: #E4E4E7; }
+  .owner .dot { width: 6px; height: 6px; border-radius: 50%; background: #FB923C; box-shadow: 0 0 8px #FB923C; }
+  form {
+    margin-top: 34px; width: 360px; max-width: 88vw; padding-bottom: 8px;
+    border-bottom: 1.5px solid rgba(251,146,60,0.62);
+    display: flex; align-items: center; gap: 8px;
+  }
+  form.err { border-bottom-color: #F87171; }
+  input {
+    flex: 1; min-width: 0; background: transparent; border: none; outline: none;
+    color: #FAFAFA; font-size: 15px; letter-spacing: 0.12em;
+  }
+  input::placeholder { color: #71717A; letter-spacing: normal; }
+  .go {
+    width: 36px; height: 36px; border-radius: 999px; border: none; cursor: pointer;
+    background: #FB923C; color: #050507; font-size: 16px; font-weight: 800;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .go:hover { background: #FDBA74; }
+  .errmsg { margin-top: 12px; height: 20px; font-size: 12px; color: #F87171; }
+  .power-dock {
+    position: fixed; right: 32px; bottom: 24px; z-index: 5;
+    padding: 6px; border-radius: 999px;
+    background: rgba(10,10,14,0.9); border: 1px solid rgba(255,255,255,0.11);
+    display: flex; align-items: center; gap: 6px;
+  }
+  .pbtn {
+    min-width: 36px; height: 36px; padding: 0 10px; border-radius: 999px;
+    border: none; cursor: pointer; background: rgba(255,255,255,0.04);
+    color: #D4D4D8; font-size: 14px; display: inline-flex; align-items: center; justify-content: center;
+  }
+  .pbtn:hover { background: rgba(255,255,255,0.12); color: #FFF; }
+  .pbtn.warn { background: rgba(248,113,113,0.14); color: #F87171; }
+  .pbtn.warn:hover { background: rgba(248,113,113,0.28); }
+</style>
+</head>
+<body>
+  <div class="bg"></div>
+  <div class="stage">
+    <div id="date" class="date"></div>
+    <div class="clock"><span id="hh">10</span><span class="colon">:</span><span id="mm">08</span></div>
+    <div class="bar"></div>
+    <div class="owner"><span class="dot"></span><span>Chủ nhân</span></div>
+    <form id="loginForm" autocomplete="off">
+      <input id="pw" type="password" placeholder="Mật khẩu..." autofocus />
+      <button type="submit" class="go" title="Đăng nhập">→</button>
+    </form>
+    <div id="err" class="errmsg"></div>
+  </div>
+
+  <!-- Bottom-Right Compact Icon Power Bar ONLY (No redundant session text!) -->
+  <div class="power-dock">
+    <button type="button" id="btnSleep" class="pbtn" title="Ngủ">☾</button>
+    <button type="button" id="btnRestart" class="pbtn" title="Khởi động lại">↻</button>
+    <button type="button" id="btnShutdown" class="pbtn warn" title="Tắt máy">⏻</button>
+  </div>
+
+  <script>
+    const DAYS = ["CHỦ NHẬT","THỨ HAI","THỨ BA","THỨ TƯ","THỨ NĂM","THỨ SÁU","THỨ BẢY"];
+    const pad = (n) => String(n).padStart(2, "0");
+    function tick() {
+      const d = new Date();
+      document.getElementById("hh").textContent = pad(d.getHours());
+      document.getElementById("mm").textContent = pad(d.getMinutes());
+      document.getElementById("date").textContent = `${DAYS[d.getDay()]} · ${pad(d.getDate())} · ${pad(d.getMonth()+1)} · ${d.getFullYear()}`;
+    }
+    tick();
+    setInterval(tick, 1000);
+
+    const form = document.getElementById("loginForm");
+    const pw = document.getElementById("pw");
+    const err = document.getElementById("err");
+    let pendingPass = "";
+    let confirmPower = "";
+
+    function pickSession() {
+      if (!window.lightdm || !lightdm.sessions) return "aether-desktop";
+      const found = lightdm.sessions.find((s) => (s.key || "").includes("aether"));
+      return found ? found.key : (lightdm.default_session || lightdm.sessions[0]?.key || "aether-desktop");
+    }
+
+    window.show_prompt = () => {
+      if (pendingPass && window.lightdm) lightdm.respond(pendingPass);
+    };
+    window.authentication_complete = () => {
+      if (window.lightdm && lightdm.is_authenticated) {
+        lightdm.start_session(pickSession());
+      } else {
+        pw.value = "";
+        pendingPass = "";
+        form.classList.add("err");
+        err.textContent = "Mật khẩu Linux không đúng";
+        pw.focus();
+      }
+    };
+
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      if (!pw.value) {
+        form.classList.add("err");
+        err.textContent = "Nhập mật khẩu để mở khóa";
+        pw.focus();
+        return;
+      }
+      err.textContent = "";
+      form.classList.remove("err");
+      pendingPass = pw.value;
+      if (window.lightdm) {
+        const user = (lightdm.users && lightdm.users[0]?.username) || lightdm.select_user_hint || "";
+        lightdm.authenticate(user);
+      }
+    });
+
+    document.getElementById("btnSleep").onclick = () => window.lightdm?.suspend?.();
+    document.getElementById("btnRestart").onclick = (ev) => {
+      if (confirmPower === "restart") window.lightdm?.restart?.();
+      else { confirmPower = "restart"; ev.target.textContent = "↻ Xác nhận"; setTimeout(() => { confirmPower = ""; ev.target.textContent = "↻"; }, 3500); }
+    };
+    document.getElementById("btnShutdown").onclick = (ev) => {
+      if (confirmPower === "shutdown") window.lightdm?.shutdown?.();
+      else { confirmPower = "shutdown"; ev.target.textContent = "⏻ Xác nhận"; setTimeout(() => { confirmPower = ""; ev.target.textContent = "⏻"; }, 3500); }
+    };
+  </script>
+</body>
+</html>

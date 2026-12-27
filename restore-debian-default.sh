@@ -14,6 +14,9 @@ $SUDO rm -f /usr/share/xsessions/aether-desktop.desktop
 $SUDO rm -f /usr/local/bin/aether-session
 $SUDO rm -f /usr/share/applications/aether-debian.desktop
 $SUDO rm -rf /usr/share/aether-debian
+$SUDO rm -f /etc/sddm.conf.d/99-aether-debian.conf
+$SUDO rm -rf /usr/share/sddm/themes/aether-debian
+$SUDO rm -rf /usr/share/lightdm-webkit/themes/aether-debian
 rm -f "${XDG_CONFIG_HOME:-$HOME/.config}/autostart/aether-debian.desktop"
 
 if pgrep -x aether-debian >/dev/null 2>&1; then

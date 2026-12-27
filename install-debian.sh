@@ -74,6 +74,22 @@ if [[ -f "$SCRIPT_DIR/src-tauri/icons/128x128.png" ]]; then
   run_cmd $SUDO install -Dm644 "$SCRIPT_DIR/src-tauri/icons/128x128.png" /usr/share/icons/hicolor/128x128/apps/aether-debian.png
 fi
 
+# Install synced Boot Login Themes (SDDM & LightDM WebKit2 — Login 2 Typo Minimal)
+if [[ -d "$SCRIPT_DIR/scripts/login-theme/aether-sddm" ]]; then
+  run_cmd $SUDO install -Dm644 "$SCRIPT_DIR/scripts/login-theme/aether-sddm/metadata.desktop" /usr/share/sddm/themes/aether-debian/metadata.desktop
+  run_cmd $SUDO install -Dm644 "$SCRIPT_DIR/scripts/login-theme/aether-sddm/theme.conf" /usr/share/sddm/themes/aether-debian/theme.conf
+  run_cmd $SUDO install -Dm644 "$SCRIPT_DIR/scripts/login-theme/aether-sddm/Main.qml" /usr/share/sddm/themes/aether-debian/Main.qml
+  if command -v sddm >/dev/null 2>&1; then
+    run_cmd $SUDO mkdir -p /etc/sddm.conf.d
+    if [[ "$DRY_RUN" -eq 0 ]]; then
+      printf '[Theme]\nCurrent=aether-debian\n' | $SUDO tee /etc/sddm.conf.d/99-aether-debian.conf >/dev/null
+    fi
+  fi
+fi
+if [[ -f "$SCRIPT_DIR/scripts/login-theme/aether-lightdm/index.html" ]]; then
+  run_cmd $SUDO install -Dm644 "$SCRIPT_DIR/scripts/login-theme/aether-lightdm/index.html" /usr/share/lightdm-webkit/themes/aether-debian/index.html
+fi
+
 echo "==> [4/4] Done!"
 echo ""
 echo "  Để dùng thay hoàn toàn GNOME / KDE Plasma:"

@@ -236,11 +236,11 @@ export function DiskAnalyzerView({ drives }: DiskAnalyzerViewProps) {
               onClick={() => setTargetPath(d.mountPoint)}
               className={`px-3 py-1.5 rounded-full text-[12px] border flex items-center gap-1.5 transition-colors ${
                 targetPath.toLowerCase() === d.mountPoint.toLowerCase()
-                  ? "bg-[#8AB4F8]/16 border-[#8AB4F8]/35 text-white"
+                  ? "bg-[#FB923C]/16 border-[#FB923C]/35 text-white"
                   : "bg-white/[0.03] border-white/[0.07] text-[#D1D5DB] hover:bg-white/[0.07]"
               }`}
             >
-              <HardDrive className="w-3.5 h-3.5 text-[#8AB4F8]" />
+              <HardDrive className="w-3.5 h-3.5 text-[#FB923C]" />
               <span>{d.mountPoint}</span>
               <span className="font-mono text-[10.5px] text-[#9CA3AF]">{d.usedPercent}%</span>
             </button>
@@ -252,13 +252,13 @@ export function DiskAnalyzerView({ drives }: DiskAnalyzerViewProps) {
             value={targetPath}
             onChange={(e) => setTargetPath(e.target.value)}
             placeholder="Nhập thư mục hoặc phân vùng cần quét (vd /home)..."
-            className="flex-1 h-8 px-3.5 rounded-full bg-white/[0.04] border border-white/[0.09] focus:border-[#8AB4F8]/45 font-mono text-[12px] text-white outline-none"
+            className="flex-1 h-8 px-3.5 rounded-full bg-white/[0.04] border border-white/[0.09] focus:border-[#FB923C]/45 font-mono text-[12px] text-white outline-none"
           />
           {scanning ? (
             <button
               type="button"
               onClick={stopScan}
-              className="h-8 px-4 rounded-full bg-[#F28B82]/16 border border-[#F28B82]/35 text-[#F28B82] text-[12px] font-medium flex items-center gap-1.5"
+              className="h-8 px-4 rounded-full bg-[#F87171]/16 border border-[#F87171]/35 text-[#F87171] text-[12px] font-medium flex items-center gap-1.5"
             >
               <Square className="w-3 h-3" /> Dừng
             </button>
@@ -275,11 +275,11 @@ export function DiskAnalyzerView({ drives }: DiskAnalyzerViewProps) {
       </div>
 
       {scanning && (
-        <div className="px-4 py-2.5 rounded-2xl bg-[#8AB4F8]/10 border border-[#8AB4F8]/25 flex items-center justify-between gap-4 shrink-0">
+        <div className="px-4 py-2.5 rounded-2xl bg-[#FB923C]/10 border border-[#FB923C]/25 flex items-center justify-between gap-4 shrink-0">
           <div className="min-w-0">
             <div className="text-[12.5px] font-medium text-[#F4F4F6]">
               Đang quét song song (jwalk + rayon)...{" "}
-              <span className="font-mono text-[#8AB4F8] tabular">
+              <span className="font-mono text-[#FB923C] tabular">
                 {(progress?.filesScanned ?? 0).toLocaleString()} tệp ·{" "}
                 {formatBytes(progress?.bytesScanned ?? 0)}
               </span>
@@ -288,7 +288,7 @@ export function DiskAnalyzerView({ drives }: DiskAnalyzerViewProps) {
               {progress?.currentPath || targetPath}
             </div>
           </div>
-          <span className="font-mono text-[11.5px] text-[#E2C285] shrink-0 tabular">
+          <span className="font-mono text-[11.5px] text-[#34D399] shrink-0 tabular">
             {((progress?.elapsedMs ?? 0) / 1000).toFixed(1)}s
           </span>
         </div>
@@ -311,7 +311,7 @@ export function DiskAnalyzerView({ drives }: DiskAnalyzerViewProps) {
               onClick={() => setActiveTab(id)}
               className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-[12px] border transition-colors ${
                 activeTab === id
-                  ? "bg-[#8AB4F8]/15 border-[#8AB4F8]/35 text-white font-medium"
+                  ? "bg-[#FB923C]/15 border-[#FB923C]/35 text-white font-medium"
                   : "bg-white/[0.03] border-white/[0.06] text-[#9CA3AF] hover:bg-white/[0.07]"
               }`}
             >
@@ -331,7 +331,7 @@ export function DiskAnalyzerView({ drives }: DiskAnalyzerViewProps) {
                 type="button"
                 onClick={() => setChartKind("treemap")}
                 className={`px-2.5 py-0.5 rounded-full text-[11px] flex items-center gap-1 ${
-                  chartKind === "treemap" ? "bg-[#8AB4F8]/20 text-white" : "text-[#9CA3AF]"
+                  chartKind === "treemap" ? "bg-[#FB923C]/20 text-white" : "text-[#9CA3AF]"
                 }`}
               >
                 <LayoutGrid className="w-3 h-3" /> Treemap
@@ -340,7 +340,7 @@ export function DiskAnalyzerView({ drives }: DiskAnalyzerViewProps) {
                 type="button"
                 onClick={() => setChartKind("sunburst")}
                 className={`px-2.5 py-0.5 rounded-full text-[11px] flex items-center gap-1 ${
-                  chartKind === "sunburst" ? "bg-[#8AB4F8]/20 text-white" : "text-[#9CA3AF]"
+                  chartKind === "sunburst" ? "bg-[#FB923C]/20 text-white" : "text-[#9CA3AF]"
                 }`}
               >
                 <PieChart className="w-3 h-3" /> Sunburst
@@ -356,7 +356,7 @@ export function DiskAnalyzerView({ drives }: DiskAnalyzerViewProps) {
           <>
             {!currentNode ? (
               <div className="flex-1 rounded-2xl silk-sheet flex flex-col items-center justify-center text-center p-8 gap-3">
-                <div className="w-12 h-12 rounded-2xl bg-[#8AB4F8]/12 border border-[#8AB4F8]/25 flex items-center justify-center text-[#8AB4F8]">
+                <div className="w-12 h-12 rounded-2xl bg-[#FB923C]/12 border border-[#FB923C]/25 flex items-center justify-center text-[#FB923C]">
                   <HardDrive className="w-6 h-6" />
                 </div>
                 <div className="text-[15px] font-semibold text-[#F4F4F6]">
@@ -385,7 +385,7 @@ export function DiskAnalyzerView({ drives }: DiskAnalyzerViewProps) {
                           onClick={() => setDrillStack((s) => s.slice(0, idx + 1))}
                           className={`px-1.5 py-0.5 rounded-md hover:bg-white/[0.07] ${
                             idx === drillStack.length - 1
-                              ? "text-[#E2C285] font-semibold"
+                              ? "text-[#34D399] font-semibold"
                               : "text-[#D1D5DB]"
                           }`}
                         >
@@ -513,7 +513,7 @@ export function DiskAnalyzerView({ drives }: DiskAnalyzerViewProps) {
                             <span className="truncate font-medium text-[#F4F4F6]">
                               {child.name}
                             </span>
-                            <span className="font-mono text-[11px] text-[#E2C285] shrink-0 tabular">
+                            <span className="font-mono text-[11px] text-[#34D399] shrink-0 tabular">
                               {formatBytes(child.size)}
                             </span>
                           </div>
@@ -553,7 +553,7 @@ export function DiskAnalyzerView({ drives }: DiskAnalyzerViewProps) {
                     <div className="font-mono text-[10.5px] text-[#6B7280] truncate">{f.path}</div>
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
-                    <span className="font-mono text-[12px] text-[#E2C285] font-semibold tabular">
+                    <span className="font-mono text-[12px] text-[#34D399] font-semibold tabular">
                       {formatBytes(f.size)}
                     </span>
                     <button
@@ -566,7 +566,7 @@ export function DiskAnalyzerView({ drives }: DiskAnalyzerViewProps) {
                     <button
                       type="button"
                       onClick={() => handleRecycle([f.path], f.name)}
-                      className="p-1.5 rounded-lg bg-[#F28B82]/14 hover:bg-[#F28B82]/26 text-[#F28B82]"
+                      className="p-1.5 rounded-lg bg-[#F87171]/14 hover:bg-[#F87171]/26 text-[#F87171]"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>
@@ -598,13 +598,13 @@ export function DiskAnalyzerView({ drives }: DiskAnalyzerViewProps) {
 
             <div className="flex-1 rounded-2xl silk-sheet overflow-y-auto p-3 space-y-2.5">
               {dupReport && (
-                <div className="px-3.5 py-2.5 rounded-xl bg-[#8AB4F8]/10 border border-[#8AB4F8]/25 text-[12px] flex justify-between">
+                <div className="px-3.5 py-2.5 rounded-xl bg-[#FB923C]/10 border border-[#FB923C]/25 text-[12px] flex justify-between">
                   <span>
                     Đã kiểm tra <strong>{dupReport.scannedFiles.toLocaleString()}</strong> tệp trong{" "}
                     {(dupReport.elapsedMs / 1000).toFixed(2)}s ·{" "}
                     <strong>{dupReport.groups.length}</strong> nhóm trùng
                   </span>
-                  <span className="font-mono font-semibold text-[#E2C285] tabular">
+                  <span className="font-mono font-semibold text-[#34D399] tabular">
                     Giải phóng được: {formatBytes(dupReport.totalWastedBytes)}
                   </span>
                 </div>
@@ -616,13 +616,13 @@ export function DiskAnalyzerView({ drives }: DiskAnalyzerViewProps) {
                   className="p-3.5 rounded-xl bg-white/[0.025] border border-white/[0.06] space-y-1.5"
                 >
                   <div className="flex items-center justify-between text-[12px]">
-                    <span className="font-mono text-[#8AB4F8]">
+                    <span className="font-mono text-[#FB923C]">
                       #{g.hash.slice(0, 8)} · {formatBytes(g.fileSize)} × {g.files.length} bản
                     </span>
                     <button
                       type="button"
                       onClick={() => handleRecycle(g.files.slice(1), `bản trùng ${g.hash}`)}
-                      className="px-3 py-1 rounded-full bg-[#F28B82]/14 hover:bg-[#F28B82]/26 text-[#F28B82] text-[11px]"
+                      className="px-3 py-1 rounded-full bg-[#F87171]/14 hover:bg-[#F87171]/26 text-[#F87171] text-[11px]"
                     >
                       Giữ 1 bản gốc, xóa {g.files.length - 1} bản thừa ({formatBytes(g.wastedBytes)})
                     </button>
@@ -632,7 +632,7 @@ export function DiskAnalyzerView({ drives }: DiskAnalyzerViewProps) {
                       key={fp}
                       className="text-[11px] font-mono text-[#D1D5DB] truncate pl-2"
                     >
-                      <span className={i === 0 ? "text-[#E2C285]" : "text-[#6B7280]"}>
+                      <span className={i === 0 ? "text-[#34D399]" : "text-[#6B7280]"}>
                         {i === 0 ? "[GỐC] " : "[TRÙNG] "}
                       </span>
                       {fp}
@@ -669,7 +669,7 @@ export function DiskAnalyzerView({ drives }: DiskAnalyzerViewProps) {
                   <div>
                     <div className="flex items-center justify-between gap-2">
                       <div className="text-[13.5px] font-semibold text-white">{cat.title}</div>
-                      <span className="font-mono text-[14px] font-semibold text-[#E2C285] tabular">
+                      <span className="font-mono text-[14px] font-semibold text-[#34D399] tabular">
                         {formatBytes(cat.totalBytes)}
                       </span>
                     </div>
@@ -690,7 +690,7 @@ export function DiskAnalyzerView({ drives }: DiskAnalyzerViewProps) {
                       type="button"
                       disabled={cat.samplePaths.length === 0}
                       onClick={() => handleRecycle(cat.samplePaths, cat.title)}
-                      className="flex-1 py-1.5 rounded-xl bg-[#E2C285]/16 hover:bg-[#E2C285]/26 disabled:opacity-40 border border-[#E2C285]/35 text-[#FDE68A] font-medium text-[11.5px]"
+                      className="flex-1 py-1.5 rounded-xl bg-[#34D399]/16 hover:bg-[#34D399]/26 disabled:opacity-40 border border-[#34D399]/35 text-[#FDE68A] font-medium text-[11.5px]"
                     >
                       Dọn vào Recycle Bin
                     </button>
@@ -703,7 +703,7 @@ export function DiskAnalyzerView({ drives }: DiskAnalyzerViewProps) {
       </div>
 
       {toast && (
-        <div className="fixed bottom-4 right-4 z-50 px-4 py-2.5 rounded-xl bg-[#12151E]/95 border border-[#8AB4F8]/35 text-[12px] text-[#E5E7EB] shadow-2xl">
+        <div className="fixed bottom-4 right-4 z-50 px-4 py-2.5 rounded-xl bg-[#12151E]/95 border border-[#FB923C]/35 text-[12px] text-[#E5E7EB] shadow-2xl">
           {toast}
         </div>
       )}
