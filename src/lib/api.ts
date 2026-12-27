@@ -1,18 +1,27 @@
 import { invoke } from "@tauri-apps/api/core";
 import type {
+  AptUpdateSummary,
   AudioOverview,
   AudioStudioSnapshot,
+  AutostartEntry,
   BackdropMode,
   BackgroundAppItem,
+  BluetoothOverview,
   CleanCategory,
   ColorGradeParams,
+  DefaultAppsOverview,
   DirListing,
+  DiscoveredPrinter,
   DiskScanResult,
+  DisplayLayoutApply,
+  DisplayOverview,
   DriveInfo,
   DuplicateReport,
   FilePreview,
+  GtkThemeSettings,
   HudStatus,
   HudWindowKind,
+  InputSettingsOverview,
   InstalledApp,
   IslandConfig,
   KeyboardBacklightConfig,
@@ -20,14 +29,20 @@ import type {
   LinuxPerfTelemetry,
   LockPublicState,
   MiniTelemetry,
+  NetworkAdvancedOverview,
   OpenWindowItem,
   PerfScenario,
   PinnedAppItem,
+  PrintersOverview,
   QuickAccessItem,
   SearchHit,
+  SecurityOverview,
   SystemSnapshot,
   TabLinkItem,
   ThermalPolicy,
+  TimeAndSystemAbout,
+  UfwRuleRequest,
+  UfwStatus,
   WifiOverview,
   WorkspaceInfo,
 } from "./types";
@@ -204,6 +219,117 @@ export const api = {
   systemPower: (action: string) => invoke<void>("cmd_system_power", { action }),
   launchTarget: (target: string) => invoke<void>("cmd_launch_target", { target }),
   quitApp: () => invoke<void>("cmd_quit_app"),
+
+  // Standalone Debian System Settings (Zero GNOME/KDE)
+  // 1. Displays & Multi-Monitor
+  displaysOverview: () => invoke<DisplayOverview>("cmd_displays_overview"),
+  displaysApply: (layout: DisplayLayoutApply, persistImmediately = false) =>
+    invoke<DisplayOverview>("cmd_displays_apply", { layout, persistImmediately }),
+  displaysConfirm: (layout?: DisplayLayoutApply) =>
+    invoke<string>("cmd_displays_confirm", { layout: layout ?? null }),
+  displaysRevert: () => invoke<DisplayOverview>("cmd_displays_revert"),
+  displaysSetNightLight: (enabled: boolean, kelvin: number) =>
+    invoke<[boolean, number]>("cmd_displays_set_night_light", { enabled, kelvin }),
+  displaysSetBrightness: (percent: number, outputName?: string) =>
+    invoke<number>("cmd_displays_set_brightness", {
+      outputName: outputName ?? null,
+      percent,
+    }),
+
+  // 2. Bluetooth (BlueZ)
+  btOverview: () => invoke<BluetoothOverview>("cmd_bt_overview"),
+  btSetPower: (on: boolean) => invoke<BluetoothOverview>("cmd_bt_set_power", { on }),
+  btSetDiscoverable: (on: boolean) =>
+    invoke<BluetoothOverview>("cmd_bt_set_discoverable", { on }),
+  btScan: (durationSecs = 5) => invoke<BluetoothOverview>("cmd_bt_scan", { durationSecs }),
+  btDeviceAction: (
+    mac: string,
+    action: "pair" | "connect" | "disconnect" | "trust" | "remove"
+  ) => invoke<string>("cmd_bt_device_action", { mac, action }),
+
+  // 3. Printers (CUPS / IPP / Avahi mDNS)
+  printersOverview: () => invoke<PrintersOverview>("cmd_printers_overview"),
+  printersDiscover: () => invoke<DiscoveredPrinter[]>("cmd_printers_discover"),
+  printersAdd: (name: string, uri: string, driverless = true) =>
+    invoke<string>("cmd_printers_add", { name, uri, driverless }),
+  printersRemove: (name: string) => invoke<string>("cmd_printers_remove", { name }),
+  printersSetDefault: (name: string) => invoke<string>("cmd_printers_set_default", { name }),
+  printersTestPage: (name: string) => invoke<string>("cmd_printers_test_page", { name }),
+  printersCancelJob: (jobId: string) => invoke<string>("cmd_printers_cancel_job", { jobId }),
+
+  // 4. Security, UFW Firewall (Inbound & Outbound), APT Security Patches & PAM
+  secOverview: () => invoke<SecurityOverview>("cmd_sec_overview"),
+  secUfwStatus: () => invoke<UfwStatus>("cmd_sec_ufw_status"),
+  secUfwSyncPrivileged: () => invoke<UfwStatus>("cmd_sec_ufw_sync_privileged"),
+  secUfwSetEnabled: (enabled: boolean) =>
+    invoke<UfwStatus>("cmd_sec_ufw_set_enabled", { enabled }),
+  secUfwSetDefaults: (incoming: string, outgoing: string) =>
+    invoke<UfwStatus>("cmd_sec_ufw_set_defaults", { incoming, outgoing }),
+  secUfwAddRule: (req: UfwRuleRequest) => invoke<string>("cmd_sec_ufw_add_rule", { req }),
+  secUfwDeleteRule: (ruleNum: number) => invoke<string>("cmd_sec_ufw_delete_rule", { ruleNum }),
+  secCheckUpdates: () => invoke<AptUpdateSummary>("cmd_sec_check_updates"),
+  secRunUpgrade: (securityOnly: boolean) =>
+    invoke<string>("cmd_sec_run_upgrade", { securityOnly }),
+  secSetUnattended: (enable: boolean) => invoke<boolean>("cmd_sec_set_unattended", { enable }),
+  secSetSshd: (enable: boolean) => invoke<boolean>("cmd_sec_set_sshd", { enable }),
+  secChangePassword: (currentPwd: string, newPwd: string) =>
+    invoke<string>("cmd_sec_change_password", { currentPwd, newPwd }),
+
+  // 5. Network Advanced, Input/IME, GTK Theme, Default Apps, Autostart, Time & About
+  sysNetworkAdvanced: () => invoke<NetworkAdvancedOverview>("cmd_sys_network_advanced"),
+  sysSetAirplaneMode: (enabled: boolean) =>
+    invoke<boolean>("cmd_sys_set_airplane_mode", { enabled }),
+  sysToggleNmConnection: (name: string, up: boolean) =>
+    invoke<string>("cmd_sys_toggle_nm_connection", { name, up }),
+  sysSetDns: (connName: string, dnsRaw: string) =>
+    invoke<string>("cmd_sys_set_dns", { connName, dnsRaw }),
+  sysGetInput: () => invoke<InputSettingsOverview>("cmd_sys_get_input"),
+  sysApplyInput: (
+    tapToClick: boolean,
+    naturalScrolling: boolean,
+    disableWhileTyping: boolean,
+    pointerSpeed: number,
+    keyboardLayout: string,
+    repeatDelayMs: number,
+    repeatRate: number
+  ) =>
+    invoke<InputSettingsOverview>("cmd_sys_apply_input", {
+      tapToClick,
+      naturalScrolling,
+      disableWhileTyping,
+      pointerSpeed,
+      keyboardLayout,
+      repeatDelayMs,
+      repeatRate,
+    }),
+  sysLaunchImeConfig: () => invoke<string>("cmd_sys_launch_ime_config"),
+  sysGetGtkTheme: () => invoke<GtkThemeSettings>("cmd_sys_get_gtk_theme"),
+  sysSaveGtkTheme: (
+    preferDark: boolean,
+    themeName: string,
+    iconTheme: string,
+    cursorTheme: string
+  ) =>
+    invoke<GtkThemeSettings>("cmd_sys_save_gtk_theme", {
+      preferDark,
+      themeName,
+      iconTheme,
+      cursorTheme,
+    }),
+  sysGetDefaultApps: () => invoke<DefaultAppsOverview>("cmd_sys_get_default_apps"),
+  sysSetDefaultApp: (role: string, desktopId: string) =>
+    invoke<DefaultAppsOverview>("cmd_sys_set_default_app", { role, desktopId }),
+  sysListAutostart: () => invoke<AutostartEntry[]>("cmd_sys_list_autostart"),
+  sysToggleAutostart: (fileName: string, enabled: boolean) =>
+    invoke<AutostartEntry[]>("cmd_sys_toggle_autostart", { fileName, enabled }),
+  sysRemoveAutostart: (fileName: string) =>
+    invoke<AutostartEntry[]>("cmd_sys_remove_autostart", { fileName }),
+  sysTimeAbout: () => invoke<TimeAndSystemAbout>("cmd_sys_time_about"),
+  sysSetNtp: (enabled: boolean) => invoke<boolean>("cmd_sys_set_ntp", { enabled }),
+  sysSetTimezone: (tz: string) => invoke<string>("cmd_sys_set_timezone", { tz }),
+  sysSetHostname: (host: string) => invoke<string>("cmd_sys_set_hostname", { host }),
+  sysOpenFallbackTool: (toolKey: string) =>
+    invoke<string>("cmd_sys_open_fallback_tool", { toolKey }),
 };
 
 export function formatBytes(bytes: number): string {

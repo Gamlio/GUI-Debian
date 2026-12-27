@@ -62,6 +62,12 @@
         <command>xdotool key alt+l</command>
       </action>
     </keybind>
+    <!-- Super+I opens Aether Standalone System Settings -->
+    <keybind key="W-i">
+      <action name="Execute">
+        <command>xdotool key ctrl+shift+i</command>
+      </action>
+    </keybind>
     <!-- Workspace Switching -->
     <keybind key="C-A-Left">
       <action name="GoToDesktop"><to>left</to><wrap>no</wrap></action>

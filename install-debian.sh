@@ -35,14 +35,23 @@ if [[ "${EUID:-$(id -u)}" -ne 0 ]] && command -v sudo >/dev/null 2>&1; then
   SUDO="sudo"
 fi
 
-echo "==> [1/4] Checking runtime packages for Debian XSession..."
+echo "==> [1/4] Checking runtime packages for Standalone Debian XSession (Zero GNOME/KDE)..."
 if [[ "$SKIP_DEPS" -eq 0 ]]; then
   run_cmd $SUDO apt-get update
   run_cmd $SUDO apt-get install -y \
-    openbox picom feh wmctrl xdotool x11-xserver-utils xprintidle \
-    network-manager pulseaudio-utils brightnessctl power-profiles-daemon \
+    openbox picom feh wmctrl xdotool x11-xserver-utils xinput xprintidle \
+    lxpolkit ufw unattended-upgrades \
+    network-manager network-manager-gnome \
+    bluez blueman \
+    cups cups-client avahi-utils system-config-printer \
+    pulseaudio-utils pavucontrol brightnessctl power-profiles-daemon \
+    arandr lxappearance \
     libwebkit2gtk-4.1-0 libgtk-3-0 libayatana-appindicator3-1 librsvg2-2 \
     xdg-utils dbus-x11
+  # Enable Bluetooth & CUPS daemons (UFW stays user-controlled in Aether Security Settings)
+  if command -v systemctl >/dev/null 2>&1 && [[ -d /run/systemd/system ]]; then
+    run_cmd $SUDO systemctl enable --now bluetooth cups 2>/dev/null || true
+  fi
 fi
 
 echo "==> [2/4] Locating or building aether-debian Linux ELF binary..."

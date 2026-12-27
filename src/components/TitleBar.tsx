@@ -13,20 +13,30 @@ const MODULE_TITLES: Record<ModuleId, string> = {
   taskmgr: "Task Manager",
   disk: "Disk Analyzer",
   perf: "Hiệu năng",
+  settings: "Cài đặt Hệ thống",
 };
+
+function safeCurrentWindow() {
+  try {
+    return getCurrentWindow();
+  } catch {
+    return null;
+  }
+}
 
 export function TitleBar({ activeModule, onOpenPalette }: TitleBarProps) {
   const [maximized, setMaximized] = useState(false);
 
   useEffect(() => {
-    getCurrentWindow()
-      .isMaximized()
+    safeCurrentWindow()
+      ?.isMaximized()
       .then(setMaximized)
       .catch(() => {});
   }, []);
 
   const handleToggleMax = async () => {
-    const win = getCurrentWindow();
+    const win = safeCurrentWindow();
+    if (!win) return;
     await win.toggleMaximize().catch(() => {});
     const isMax = await win.isMaximized().catch(() => false);
     setMaximized(isMax);
@@ -66,7 +76,7 @@ export function TitleBar({ activeModule, onOpenPalette }: TitleBarProps) {
       <div className="flex items-center no-drag -mr-2">
         <button
           type="button"
-          onClick={() => getCurrentWindow().minimize().catch(() => {})}
+          onClick={() => safeCurrentWindow()?.minimize().catch(() => {})}
           title="Thu nhỏ"
           className="w-10 h-8 flex items-center justify-center rounded-lg text-[#9CA3AF] hover:bg-white/[0.07] hover:text-white transition-colors"
         >
@@ -82,7 +92,7 @@ export function TitleBar({ activeModule, onOpenPalette }: TitleBarProps) {
         </button>
         <button
           type="button"
-          onClick={() => getCurrentWindow().close().catch(() => {})}
+          onClick={() => safeCurrentWindow()?.close().catch(() => {})}
           title="Đóng"
           className="w-10 h-8 flex items-center justify-center rounded-lg text-[#9CA3AF] hover:bg-[#C42B1C] hover:text-white transition-colors"
         >

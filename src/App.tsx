@@ -11,6 +11,7 @@ import {
   HardDrive,
   Home,
   Monitor,
+  Settings,
   Sparkles,
   Zap,
 } from "lucide-react";
@@ -38,11 +39,26 @@ import type {
   MiniTelemetry,
   ModuleId,
   QuickAccessItem,
+  SettingsCategoryId,
 } from "./lib/types";
 import { DiskAnalyzerView } from "./modules/DiskAnalyzerView";
 import { ExplorerView } from "./modules/ExplorerView";
 import { PerformanceView } from "./modules/PerformanceView";
+import { SystemSettingsView } from "./modules/SystemSettingsView";
 import { TaskManagerView } from "./modules/TaskManagerView";
+
+const VALID_SETTINGS_CATS: SettingsCategoryId[] = [
+  "network",
+  "bluetooth",
+  "displays",
+  "printers",
+  "sound",
+  "input",
+  "desktop",
+  "apps",
+  "security",
+  "system",
+];
 
 function getWindowKind(): string {
   // Support ?window=<kind> override for automated Playwright testing across all 8 HUD windows
@@ -79,7 +95,23 @@ function quickIcon(name: string) {
 }
 
 function MainSuite() {
-  const [activeModule, setActiveModule] = useState<ModuleId>("explorer");
+  const [activeModule, setActiveModule] = useState<ModuleId>(() => {
+    const m = new URLSearchParams(window.location.search).get("module");
+    if (
+      m === "explorer" ||
+      m === "taskmgr" ||
+      m === "disk" ||
+      m === "perf" ||
+      m === "settings"
+    ) {
+      return m;
+    }
+    return "explorer";
+  });
+  const [settingsCat, setSettingsCat] = useState<SettingsCategoryId>(() => {
+    const t = new URLSearchParams(window.location.search).get("tab") as SettingsCategoryId | null;
+    return t && VALID_SETTINGS_CATS.includes(t) ? t : "displays";
+  });
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [shellModalOpen, setShellModalOpen] = useState(false);
   const [drives, setDrives] = useState<DriveInfo[]>([]);
@@ -117,6 +149,12 @@ function MainSuite() {
       } else if (e.ctrlKey && e.key === "4") {
         e.preventDefault();
         setActiveModule("perf");
+      } else if (e.ctrlKey && e.key === "5") {
+        e.preventDefault();
+        setActiveModule("settings");
+      } else if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === "i") {
+        e.preventDefault();
+        setActiveModule("settings");
       }
     };
     window.addEventListener("keydown", onKeyDown);
@@ -128,8 +166,20 @@ function MainSuite() {
     try {
       listen<string>("switch-module", (e) => {
         const m = e.payload;
-        if (m === "explorer" || m === "taskmgr" || m === "disk" || m === "perf") {
+        if (
+          m === "explorer" ||
+          m === "taskmgr" ||
+          m === "disk" ||
+          m === "perf" ||
+          m === "settings"
+        ) {
           setActiveModule(m);
+        } else if (m.startsWith("settings:")) {
+          const cat = m.slice("settings:".length) as SettingsCategoryId;
+          if (VALID_SETTINGS_CATS.includes(cat)) {
+            setSettingsCat(cat);
+          }
+          setActiveModule("settings");
         } else if (m === "shell") {
           setShellModalOpen(true);
         }
@@ -171,6 +221,7 @@ function MainSuite() {
     },
     { id: "disk", label: "Disk Analyzer", meta: primaryDrivePct, icon: HardDrive },
     { id: "perf", label: "Hiệu năng", meta: "Ctrl+4", icon: Zap },
+    { id: "settings", label: "Cài đặt", meta: "Ctrl+5", icon: Settings },
   ];
 
   return (
@@ -330,6 +381,16 @@ function MainSuite() {
           {activeModule === "taskmgr" && <TaskManagerView />}
           {activeModule === "disk" && <DiskAnalyzerView drives={drives} />}
           {activeModule === "perf" && <PerformanceView />}
+          {activeModule === "settings" && (
+            <SystemSettingsView
+              initialCategory={settingsCat}
+              backdrop={backdrop}
+              onChangeBackdrop={handleChangeBackdrop}
+              glassOpacity={glassOpacity}
+              onChangeGlassOpacity={setGlassOpacity}
+              onOpenPerfAudio={() => setActiveModule("perf")}
+            />
+          )}
         </main>
       </div>
 

@@ -138,6 +138,17 @@ export function CommandPalette({
         },
       },
       {
+        id: "mod-settings",
+        label: "Cài đặt Hệ thống (Độc lập)",
+        subtitle: "Đa màn hình, Bluetooth, Máy in CUPS, Bảo mật UFW, Bộ gõ VN",
+        badge: "Ctrl+5",
+        icon: "shell",
+        action: () => {
+          onSelectModule("settings");
+          onClose();
+        },
+      },
+      {
         id: "open-shell-modal",
         label: "Cài đặt Desktop",
         subtitle: "Taskbar, app ghim, khay & khóa màn hình",

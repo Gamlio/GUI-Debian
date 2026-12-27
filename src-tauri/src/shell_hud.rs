@@ -1177,6 +1177,62 @@ pub fn focus_main_and_switch(app: &AppHandle, module: String) -> Result<(), Stri
     Ok(())
 }
 
+/// Safe POSIX-like argv splitter that removes `.desktop` field codes (`%u`, `%U`, `%f`, ...)
+/// and blocks shell metacharacter injection — eliminating `sh -c` completely.
+pub fn parse_safe_exec_argv(raw: &str) -> Result<Vec<String>, String> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return Err("Lệnh khởi chạy trống".into());
+    }
+    // Reject obvious shell chaining/substitution sequences outside quotes
+    let mut args: Vec<String> = Vec::new();
+    let mut cur = String::new();
+    let mut in_single = false;
+    let mut in_double = false;
+    let mut chars = trimmed.chars().peekable();
+
+    while let Some(c) = chars.next() {
+        match c {
+            '\'' if !in_double => in_single = !in_single,
+            '"' if !in_single => in_double = !in_double,
+            '\\' if !in_single => {
+                if let Some(next) = chars.next() {
+                    cur.push(next);
+                }
+            }
+            ';' | '|' | '&' | '`' | '<' | '>' if !in_single && !in_double => {
+                return Err("Từ chối lệnh chứa ký tự điều khiển shell không an toàn".into());
+            }
+            '$' if !in_single && chars.peek() == Some(&'(') => {
+                return Err("Từ chối lệnh chứa biểu thức thực thi con $()".into());
+            }
+            c if c.is_whitespace() && !in_single && !in_double => {
+                if !cur.is_empty() {
+                    args.push(std::mem::take(&mut cur));
+                }
+            }
+            _ => cur.push(c),
+        }
+    }
+    if in_single || in_double {
+        return Err("Lệnh khởi chạy có dấu ngoặc không khớp".into());
+    }
+    if !cur.is_empty() {
+        args.push(cur);
+    }
+
+    // Strip freedesktop.org Exec field codes (%u, %U, %f, %F, %i, %c, %k, etc.)
+    let cleaned: Vec<String> = args
+        .into_iter()
+        .filter(|a| !(a.len() == 2 && a.starts_with('%') && a.chars().nth(1).map(|c| c.is_ascii_alphabetic()).unwrap_or(false)))
+        .collect();
+
+    if cleaned.is_empty() {
+        return Err("Không tìm thấy tệp thực thi hợp lệ".into());
+    }
+    Ok(cleaned)
+}
+
 pub fn launch_target_sync(target: String) -> Result<(), String> {
     let clean = target.trim();
     log_line(&format!("launch_target: {}", clean));
@@ -1185,8 +1241,12 @@ pub fn launch_target_sync(target: String) -> Result<(), String> {
     }
     if clean.ends_with(".desktop") {
         if let Some(parsed) = crate::taskbar_v2::parse_desktop_file(std::path::Path::new(clean)) {
-            Command::new("sh")
-                .args(["-c", &format!("{} &", parsed.exec)])
+            let argv = parse_safe_exec_argv(&parsed.exec)?;
+            Command::new(&argv[0])
+                .args(&argv[1..])
+                .stdin(std::process::Stdio::null())
+                .stdout(std::process::Stdio::null())
+                .stderr(std::process::Stdio::null())
                 .spawn()
                 .map_err(|e| format!("Không thể mở {}: {}", parsed.name, e))?;
             return Ok(());
@@ -1196,14 +1256,21 @@ pub fn launch_target_sync(target: String) -> Result<(), String> {
         if std::path::Path::new(clean).is_dir() || clean.starts_with("http") {
             Command::new("xdg-open")
                 .arg(clean)
+                .stdin(std::process::Stdio::null())
+                .stdout(std::process::Stdio::null())
+                .stderr(std::process::Stdio::null())
                 .spawn()
                 .map_err(|e| format!("Không thể mở {}: {}", clean, e))?;
             return Ok(());
         }
     }
-    Command::new("sh")
-        .args(["-c", &format!("{} &", clean)])
+    let argv = parse_safe_exec_argv(clean)?;
+    Command::new(&argv[0])
+        .args(&argv[1..])
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
         .spawn()
-        .map_err(|e| format!("Không thể chạy {}: {}", clean, e))?;
+        .map_err(|e| format!("Không thể chạy {}: {}", argv[0], e))?;
     Ok(())
 }

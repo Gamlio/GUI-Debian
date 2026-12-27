@@ -580,13 +580,14 @@ export function NotchDrawerWindow() {
 
         <div className="w-[1px] h-7 bg-white/10 shrink-0" />
 
-        {/* 4 Core Tools */}
+        {/* 5 Core Tools */}
         <div className="flex items-center gap-1.5 shrink-0">
           {[
             { id: "explorer", title: "Explorer", icon: FolderOpen, cls: "text-[#FAFAFA]" },
             { id: "taskmgr", title: "Task Manager", icon: Activity, cls: "text-[#FB923C]" },
             { id: "disk", title: "Disk Analyzer", icon: HardDrive, cls: "text-[#FAFAFA]" },
             { id: "perf", title: "Hiệu năng", icon: Zap, cls: "text-[#FB923C]" },
+            { id: "settings", title: "Cài đặt Hệ thống", icon: Settings, cls: "text-[#FAFAFA]" },
           ].map((tool) => {
             const Icon = tool.icon;
             return (
@@ -710,11 +711,17 @@ export function DesktopClockWindow() {
   );
 }
 
-const DEBIAN_SETTINGS_ENTRIES: { title: string; keywords: string; target: string }[] = [
-  { title: "Cài đặt Mạng (NetworkManager)", keywords: "wifi network mang nm", target: "nm-connection-editor" },
-  { title: "Cài đặt Âm thanh (PipeWire / PulseAudio)", keywords: "sound audio volume mic loa", target: "pavucontrol" },
-  { title: "Bộ lọc EQ (EasyEffects)", keywords: "eq equalizer audio easyeffects", target: "easyeffects" },
-  { title: "Cài đặt Hệ thống Debian", keywords: "settings cai dat display bluetooth", target: "gnome-control-center" },
+const DEBIAN_SETTINGS_ENTRIES: { title: string; keywords: string; target: string; isModule?: boolean }[] = [
+  { title: "Cài đặt Màn hình & Đa màn hình", keywords: "man hinh da man hinh display monitor xrandr hz xoay do sang night light", target: "settings:displays", isModule: true },
+  { title: "Cài đặt Bluetooth (BlueZ)", keywords: "bluetooth tai nghe chuot ghep doi pair scan", target: "settings:bluetooth", isModule: true },
+  { title: "Cài đặt Máy in & Máy quét (CUPS)", keywords: "may in printer cups ipp airprint usb scan", target: "settings:printers", isModule: true },
+  { title: "Bảo mật, Tường lửa UFW & Vá lỗi APT", keywords: "bao mat tuong lua firewall ufw inbound outbound cap nhat apt mat khau pam ssh", target: "settings:security", isModule: true },
+  { title: "Cài đặt Mạng, Wi-Fi, VPN & DNS", keywords: "wifi network mang vpn wireguard dns nmcli", target: "settings:network", isModule: true },
+  { title: "Cài đặt Âm thanh (PipeWire / PulseAudio)", keywords: "sound audio volume mic loa eq", target: "settings:sound", isModule: true },
+  { title: "Chuột, Touchpad & Bộ gõ Tiếng Việt", keywords: "chuot touchpad ban phim keyboard fcitx5 bamboo ibus tieng viet", target: "settings:input", isModule: true },
+  { title: "Desktop & Giao diện GTK", keywords: "hinh nen wallpaper theme gtk dark dock", target: "settings:desktop", isModule: true },
+  { title: "Ứng dụng mặc định & Tự khởi động", keywords: "ung dung mac dinh default browser autostart", target: "settings:apps", isModule: true },
+  { title: "Ngày giờ, Múi giờ & Thông tin máy", keywords: "ngay gio mui gio ntp timezone about hostname", target: "settings:system", isModule: true },
   { title: "Terminal", keywords: "terminal bash shell console", target: "x-terminal-emulator" },
 ];
 
@@ -823,11 +830,15 @@ export function SpotlightWindow() {
           out.push({
             id: `set-${s.target}`,
             title: s.title,
-            sub: s.target,
+            sub: s.isModule ? "Aether Cài đặt Độc lập" : s.target,
             badge: "Cài đặt",
             kind: "setting",
             run: () => {
-              api.launchTarget(s.target).catch(() => {});
+              if (s.isModule) {
+                api.focusMainModule(s.target).catch(() => {});
+              } else {
+                api.launchTarget(s.target).catch(() => {});
+              }
               closeSelf();
             },
           });
@@ -916,6 +927,16 @@ export function SpotlightWindow() {
         closeSelf();
       },
     },
+    {
+      id: "settings",
+      label: "Cài đặt",
+      icon: Settings,
+      color: "text-[#FAFAFA]",
+      run: () => {
+        api.focusMainModule("settings").catch(() => {});
+        closeSelf();
+      },
+    },
   ];
 
   const handlePowerClick = (action: "sleep" | "restart" | "shutdown") => {
@@ -966,7 +987,7 @@ export function SpotlightWindow() {
 
       {!query.trim() && (
         <div className="px-4 py-2.5 border-b border-white/[0.07]">
-          <div className="grid grid-cols-4 gap-2">
+          <div className="grid grid-cols-5 gap-2">
             {pinnedShortcuts.map((p) => {
               const Icon = p.icon;
               return (

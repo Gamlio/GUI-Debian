@@ -33,6 +33,35 @@ if command -v pulseaudio >/dev/null 2>&1 && ! pactl info >/dev/null 2>&1; then
   pulseaudio --start --exit-idle-time=-1 >/dev/null 2>&1 || true
 fi
 
+# Start standalone Polkit authentication agent (required for pkexec when GNOME/KDE are absent)
+POLKIT_PID=""
+for agent in \
+  "$(command -v lxpolkit 2>/dev/null || true)" \
+  /usr/libexec/polkit-gnome-authentication-agent-1 \
+  /usr/lib/policykit-1-gnome/polkit-gnome-authentication-agent-1 \
+  /usr/lib/x86_64-linux-gnu/libexec/polkit-kde-authentication-agent-1; do
+  if [[ -n "$agent" && -x "$agent" ]]; then
+    "$agent" >/dev/null 2>&1 &
+    POLKIT_PID=$!
+    break
+  fi
+done
+
+# Auto-start Vietnamese IME (fcitx5 Bamboo / IBus) if installed
+IME_PID=""
+if command -v fcitx5 >/dev/null 2>&1; then
+  export GTK_IM_MODULE="fcitx"
+  export QT_IM_MODULE="fcitx"
+  export XMODIFIERS="@im=fcitx"
+  fcitx5 -d >/dev/null 2>&1 || true
+elif command -v ibus-daemon >/dev/null 2>&1; then
+  export GTK_IM_MODULE="ibus"
+  export QT_IM_MODULE="ibus"
+  export XMODIFIERS="@im=ibus"
+  ibus-daemon -drx >/dev/null 2>&1 &
+  IME_PID=$!
+fi
+
 # Start lightweight Openbox window manager with Zen Notch config
 OPENBOX_PID=""
 if command -v openbox >/dev/null 2>&1; then
@@ -69,6 +98,8 @@ else
 fi
 
 # Graceful teardown
+[[ -n "$IME_PID" ]] && kill "$IME_PID" >/dev/null 2>&1 || true
+[[ -n "$POLKIT_PID" ]] && kill "$POLKIT_PID" >/dev/null 2>&1 || true
 [[ -n "$PICOM_PID" ]] && kill "$PICOM_PID" >/dev/null 2>&1 || true
 [[ -n "$OPENBOX_PID" ]] && kill "$OPENBOX_PID" >/dev/null 2>&1 || true
 exit "$STATUS"

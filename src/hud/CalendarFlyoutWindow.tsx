@@ -199,10 +199,10 @@ export function CalendarFlyoutWindow() {
           <button
             type="button"
             data-testid="cal-open-settings"
-            title="Cài đặt Desktop"
+            title="Cài đặt Ngày giờ & Múi giờ"
             onClick={() => {
               api.hideCalendarFlyout().catch(() => {});
-              api.focusMainModule("shell").catch(() => {});
+              api.focusMainModule("settings:system").catch(() => {});
             }}
             className="w-7 h-7 rounded-lg text-[#A1A1AA] hover:text-white hover:bg-white/[0.08] flex items-center justify-center transition-colors"
           >

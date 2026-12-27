@@ -1,6 +1,6 @@
-# GUI-Debian — Aether Desktop for Debian & 4-in-1 Rust System Suite
+# GUI-Debian — Aether Standalone Desktop for Debian & 5-in-1 Rust System Suite
 
-**Aether Desktop for Debian** (phong cách **Leica Matte Ink & Copper** — Đen mực lì `#050507`, Cam đồng `#FB923C`, Trắng ngà `#FAFAFA`, Xanh ngọc `#34D399`) là môi trường Desktop hoàn chỉnh viết bằng **Rust + Tauri v2 + React + TypeScript + Tailwind CSS** dành cho **Debian 12/13 (Bookworm/Trixie)**, thay thế hoàn toàn **GNOME / KDE Plasma** qua XSession độc lập (kèm khôi phục mặc định 1 lệnh) và tích hợp sẵn **Boot Login Theme (SDDM / LightDM)** cùng **4 ứng dụng hệ thống siêu nhanh**.
+**Aether Desktop for Debian** (phong cách **Leica Matte Ink & Copper** — Đen mực lì `#050507`, Cam đồng `#FB923C`, Trắng ngà `#FAFAFA`, Xanh ngọc `#34D399`) là môi trường Desktop **độc lập hoàn toàn (chạy tốt ngay trên Debian 12/13 Minimal/netinst mà KHÔNG cần cài GNOME hay KDE Plasma)**, viết bằng **Rust + Tauri v2 + React + TypeScript + Tailwind CSS**. Đi kèm **Boot Login Theme (SDDM / LightDM)**, **Trung tâm Cài đặt Hệ thống 10 mục độc lập** và **4 ứng dụng hệ thống Rust siêu nhanh**.
 
 ---
 
@@ -30,7 +30,7 @@
 
 ---
 
-## 2. Bộ 4 Ứng dụng Hệ thống Rust (Đa Năng Cho Mọi Máy Linux — 0% Mã ASUS)
+## 2. Bộ 5 Ứng dụng & Trung tâm Cài đặt Độc lập (0% GNOME/KDE · 0% Mã ASUS)
 
 | Ứng dụng | Phím tắt | Tính năng nổi bật |
 | :--- | :--- | :--- |
@@ -38,6 +38,7 @@
 | **Task Manager** | `Ctrl+2` / `Ctrl+Shift+M` | Biểu đồ CPU từng nhân, RAM/Swap, mạng trực tiếp, cây tiến trình, tra cứu cổng mở TCP/UDP qua `/proc/net/{tcp,tcp6,udp,udp6}` + `/proc/<pid>/fd`, đổi ưu tiên (`renice`) & kết thúc tiến trình |
 | **Disk Analyzer** | `Ctrl+3` / `Ctrl+Shift+D` | Quét đa luồng (`jwalk` + `rayon`), biểu đồ **Treemap** & **Sunburst**, danh sách tệp lớn nhất, tìm tệp trùng 3 tầng `BLAKE3`, dọn rác an toàn Debian (`~/.cache`, `~/.local/share/Trash/files`, `/tmp`, thumbnails) |
 | **Hiệu năng hệ thống** | `Ctrl+4` / `Ctrl+Shift+P` | Hoạt động trên **mọi laptop & PC Debian** (Intel / AMD / NVIDIA / Mesa): `power-profiles-daemon`, 4 Linux `cpufreq` governors (`powersave`, `schedutil`, `ondemand`, `performance`), Intel/AMD Turbo Boost, cảm biến nhiệt & quạt `/sys/class/hwmon` + `nvidia-smi`/DRM, giới hạn sạc pin sysfs, đổi tần số quét & 10 bộ lọc màu `xrandr`, PipeWire/PulseAudio Per-App Mixer + EasyEffects 10-band EQ, đèn bàn phím `/sys/class/leds/*kbd_backlight*`, 5 kịch bản (`Ctrl+Alt+1..5`) & tự chuyển khi mở game/app nặng |
+| **Cài đặt Hệ thống (10 mục Độc lập)** | `Super+I` / `Ctrl+5` / `Ctrl+Shift+I` | Thay thế trọn bộ GNOME Settings / KDE System Settings mà **không cần cài GNOME/KDE**: **(1) Mạng, VPN & DNS** (`nmcli`), **(2) Bluetooth** (`bluetoothctl`/`rfkill`/`upower` + % pin), **(3) Đa màn hình XRandR** (Canvas trực quan, Extend/Mirror/Single, Hz, Xoay, Scale, Night Light & **tự hoàn tác sau 15s** nếu đen màn + lưu tự khôi phục khi login), **(4) Máy in CUPS/IPP** (tự quét USB & mạng mDNS/AirPrint, cài 1-click IPP Everywhere không cần driver, in thử, hàng đợi in), **(5) Âm thanh PipeWire**, **(6) Chuột/Touchpad `xinput` & Bộ gõ Tiếng Việt `fcitx5 Bamboo`/`IBus`**, **(7) Desktop & GTK3/GTK4 Dark Theme**, **(8) Ứng dụng mặc định XDG & Tự khởi động**, **(9) Bảo mật, Tường lửa UFW chi tiết Inbound & Outbound** (tự đọc chính sách mặc định hệ thống, không ép bật khi cài, tạo luật theo chiều vào/ra, cổng/dải cổng, IP/CIDR, vá lỗi bảo mật APT `*-security`, `unattended-upgrades`, đổi mật khẩu PAM an toàn qua stdin pipe, SSHD, Mic/Cam privacy), **(10) Ngày giờ NTP, Múi giờ & Thông tin máy**. XSession đi kèm **`lxpolkit`** cho hộp thoại `pkexec` và loại bỏ hoàn toàn `sh -c` shell injection ở backend Rust. |
 
 ---
 
@@ -48,6 +49,7 @@
 | `Super` / `Alt + Space` / `Ctrl + Shift + Space` | Mở / đóng Spotlight tìm kiếm |
 | `Super + L` / `Alt + L` | Khóa màn hình (xác thực mật khẩu Linux PAM) |
 | `Super + 1 / 2 / 3` hoặc `Ctrl + Alt + ← / →` | Chuyển Workspace 1 · 2 · 3 |
+| `Super + I` / `Ctrl + Shift + I` / `Ctrl + 5` | Mở Trung tâm Cài đặt Hệ thống Aether (10 mục độc lập) |
 | `Ctrl + Shift + E` / `M` / `D` | Mở nhanh File Explorer / Task Manager / Disk Analyzer |
 | `Ctrl + Shift + P` | Mở / đóng bảng Hiệu năng nhanh (`Perf Bento`) |
 | `Ctrl + Alt + 1..5` | Chuyển nhanh 5 kịch bản hiệu năng |

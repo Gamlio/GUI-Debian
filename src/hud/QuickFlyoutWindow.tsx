@@ -288,12 +288,23 @@ export function WifiFlyoutWindow() {
         )}
       </div>
 
-      <div className="px-3.5 py-2 border-t border-white/[0.08] bg-black/40 flex items-center justify-end">
+      <div className="px-3.5 py-2 border-t border-white/[0.08] bg-black/40 flex items-center justify-between gap-2">
+        <button
+          type="button"
+          data-testid="wifi-bluetooth-btn"
+          onClick={() => {
+            api.focusMainModule("settings:bluetooth").catch(() => {});
+            api.hideWifiFlyout().catch(() => {});
+          }}
+          className="text-[11px] text-[#A1A1AA] hover:text-white flex items-center gap-1"
+        >
+          Bluetooth <ExternalLink className="w-3 h-3 text-[#FB923C]" />
+        </button>
         <button
           type="button"
           data-testid="wifi-settings-btn"
           onClick={() => {
-            api.systemPower("wifi").catch(() => {});
+            api.focusMainModule("settings:network").catch(() => {});
             api.hideWifiFlyout().catch(() => {});
           }}
           className="text-[11px] text-[#A1A1AA] hover:text-white flex items-center gap-1"
@@ -513,12 +524,23 @@ export function AudioFlyoutWindow() {
         </div>
       </div>
 
-      <div className="px-3.5 py-2 border-t border-white/[0.08] bg-black/40 flex items-center justify-end">
+      <div className="px-3.5 py-2 border-t border-white/[0.08] bg-black/40 flex items-center justify-between gap-2">
+        <button
+          type="button"
+          data-testid="audio-settings-btn"
+          onClick={() => {
+            api.focusMainModule("settings:sound").catch(() => {});
+            api.hideAudioFlyout().catch(() => {});
+          }}
+          className="text-[11px] text-[#A1A1AA] hover:text-white flex items-center gap-1"
+        >
+          Cài đặt âm thanh <ExternalLink className="w-3 h-3 text-[#FB923C]" />
+        </button>
         <button
           type="button"
           data-testid="audio-mixer-btn"
           onClick={() => {
-            api.systemPower("sound").catch(() => {});
+            api.sysOpenFallbackTool("sound").catch(() => {});
             api.hideAudioFlyout().catch(() => {});
           }}
           className="text-[11px] text-[#A1A1AA] hover:text-white flex items-center gap-1"
