@@ -1,0 +1,37 @@
+[package]
+name = "aether-debian"
+version = "0.1.0"
+description = "Aether Zen Notch — Modern Debian Desktop Environment (GNOME/KDE Replacement) & 4-in-1 Native Rust System Suite"
+authors = ["Aether"]
+edition = "2021"
+
+[lib]
+name = "aether_debian_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["protocol-asset"] }
+tauri-plugin-opener = "2"
+tauri-plugin-global-shortcut = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["full"] }
+sysinfo = "0.33"
+jwalk = "0.8"
+rayon = "1.10"
+blake3 = "1.5"
+trash = "5"
+dirs = "5"
+chrono = { version = "0.4", features = ["serde"] }
+nucleo-matcher = "0.3"
+base64 = "0.22"
+
+[profile.release]
+panic = "abort"
+codegen-units = 4
+lto = "thin"
+opt-level = 3
+strip = true

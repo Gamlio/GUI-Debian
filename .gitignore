@@ -1,0 +1,13 @@
+# Dependencies & Build Outputs
+node_modules/
+dist/
+dist-ssr/
+src-tauri/target/
+
+# Local & OS artifacts
+*.log
+*.local
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

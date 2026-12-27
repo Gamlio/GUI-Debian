@@ -1,0 +1,123 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --zen-bg: rgba(9, 9, 12, 0.90);
+  --zen-sidebar: rgba(6, 6, 8, 0.78);
+  --zen-sheet: rgba(255, 255, 255, 0.028);
+  --zen-border: rgba(255, 255, 255, 0.09);
+  --zen-border-top: rgba(251, 146, 60, 0.24);
+  --zen-accent: #fb923c;
+  --zen-ivory: #fafafa;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  background: transparent !important;
+  color: #fafafa;
+  font-family: "Inter", "Cantarell", "Noto Sans", "Segoe UI", system-ui, -apple-system, sans-serif;
+  overflow: hidden;
+}
+
+.silk-shell {
+  background: var(--zen-bg);
+  border: 1px solid var(--zen-border);
+  border-top-color: var(--zen-border-top);
+}
+
+.silk-shell.solid-mode {
+  background: radial-gradient(
+      ellipse 60% 50% at 50% 0%,
+      rgba(251, 146, 60, 0.11),
+      transparent 60%
+    ),
+    #060608;
+}
+
+.silk-sheet {
+  background: var(--zen-sheet);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-top-color: rgba(255, 255, 255, 0.13);
+}
+
+.drag-region {
+  cursor: default;
+}
+
+.no-drag {
+  cursor: auto;
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.13);
+  border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(251, 146, 60, 0.45);
+}
+
+@keyframes silk-orbit {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes silk-breathe {
+  0%,
+  100% {
+    box-shadow: 0 0 65px rgba(251, 146, 60, 0.14), inset 0 0 42px rgba(251, 146, 60, 0.05);
+  }
+  50% {
+    box-shadow: 0 0 100px rgba(251, 146, 60, 0.24), inset 0 0 60px rgba(251, 146, 60, 0.10);
+  }
+}
+
+@keyframes silk-shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  20%,
+  60% {
+    transform: translateX(-8px);
+  }
+  40%,
+  80% {
+    transform: translateX(8px);
+  }
+}
+
+.animate-silk-orbit {
+  animation: silk-orbit 90s linear infinite;
+}
+
+.animate-silk-breathe {
+  animation: silk-breathe 6s ease-in-out infinite;
+}
+
+.animate-silk-shake {
+  animation: silk-shake 0.36s ease-in-out;
+}

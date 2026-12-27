@@ -1,0 +1,8 @@
+[Desktop Entry]
+Name=Aether Desktop (Zen Notch)
+Comment=Modern Rust + Tauri Desktop Environment replacing GNOME/KDE on Debian
+Exec=/usr/local/bin/aether-session
+TryExec=/usr/local/bin/aether-session
+Type=Application
+DesktopNames=Aether
+Keywords=aether;zen;notch;rust;desktop;

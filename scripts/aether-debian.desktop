@@ -1,0 +1,10 @@
+[Desktop Entry]
+Name=Aether Debian
+GenericName=Desktop Shell & 4-in-1 System Suite
+Comment=Explorer, Task Manager, Disk Analyzer & Universal Performance Cockpit
+Exec=/usr/local/bin/aether-debian
+Icon=aether-debian
+Terminal=false
+Type=Application
+Categories=System;Utility;FileManager;Monitor;
+StartupNotify=true

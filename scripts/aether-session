@@ -1,0 +1,74 @@
+#!/usr/bin/env bash
+# Aether Desktop (Style 5 — Zen Notch) Standalone XSession for Debian
+# Replaces GNOME / KDE Plasma cleanly at GDM3 / SDDM / LightDM login.
+
+set -u
+
+export XDG_CURRENT_DESKTOP="Aether"
+export XDG_SESSION_DESKTOP="aether-desktop"
+export DESKTOP_SESSION="aether-desktop"
+export AETHER_SESSION="Aether XSession"
+export GDK_BACKEND="x11"
+export QT_QPA_PLATFORM="xcb"
+
+# Resolve installed paths (supports system-wide /usr/local and local repo dev)
+AETHER_BIN="${AETHER_BIN:-$(command -v aether-debian || echo /usr/local/bin/aether-debian)}"
+OPENBOX_RC="/usr/share/aether-debian/openbox-rc.xml"
+WALLPAPER="/usr/share/aether-debian/zen_notch_wallpaper.png"
+
+if [[ ! -f "$OPENBOX_RC" && -f "$HOME/.config/aether-debian/openbox-rc.xml" ]]; then
+  OPENBOX_RC="$HOME/.config/aether-debian/openbox-rc.xml"
+fi
+if [[ ! -f "$WALLPAPER" && -f "$HOME/.config/aether-debian/zen_notch_wallpaper.png" ]]; then
+  WALLPAPER="$HOME/.config/aether-debian/zen_notch_wallpaper.png"
+fi
+
+# Start DBus user session if missing
+if [[ -z "${DBUS_SESSION_BUS_ADDRESS:-}" ]] && command -v dbus-launch >/dev/null 2>&1; then
+  eval "$(dbus-launch --sh-syntax --exit-with-session)"
+fi
+
+# Ensure PipeWire / PulseAudio user audio is up
+if command -v pulseaudio >/dev/null 2>&1 && ! pactl info >/dev/null 2>&1; then
+  pulseaudio --start --exit-idle-time=-1 >/dev/null 2>&1 || true
+fi
+
+# Start lightweight Openbox window manager with Zen Notch config
+OPENBOX_PID=""
+if command -v openbox >/dev/null 2>&1; then
+  if [[ -f "$OPENBOX_RC" ]]; then
+    openbox --config-file "$OPENBOX_RC" &
+  else
+    openbox &
+  fi
+  OPENBOX_PID=$!
+  sleep 0.4
+fi
+
+# Compositor for smooth rounded transparency & shadows (optional)
+PICOM_PID=""
+if command -v picom >/dev/null 2>&1; then
+  picom --daemon --backend xrender --no-fading-openclose >/dev/null 2>&1 || picom &
+  PICOM_PID=$!
+fi
+
+# Set 4K Zen Notch matte ink wallpaper
+if [[ -f "$WALLPAPER" ]] && command -v feh >/dev/null 2>&1; then
+  feh --no-fehbg --bg-fill "$WALLPAPER" >/dev/null 2>&1 || true
+elif command -v xsetroot >/dev/null 2>&1; then
+  xsetroot -solid "#050507" >/dev/null 2>&1 || true
+fi
+
+# Launch Aether Desktop Shell (keeps XSession alive until user quits or logs out)
+if [[ -x "$AETHER_BIN" ]]; then
+  "$AETHER_BIN" --startup
+  STATUS=$?
+else
+  echo "[aether-session] Binary not found: $AETHER_BIN" >&2
+  STATUS=1
+fi
+
+# Graceful teardown
+[[ -n "$PICOM_PID" ]] && kill "$PICOM_PID" >/dev/null 2>&1 || true
+[[ -n "$OPENBOX_PID" ]] && kill "$OPENBOX_PID" >/dev/null 2>&1 || true
+exit "$STATUS"

@@ -1,0 +1,1106 @@
+mod disk_analyzer;
+mod fs_engine;
+mod linux_audio_studio;
+mod linux_perf;
+mod lock_screen;
+mod quick_controls;
+mod shell_hud;
+mod sys_monitor;
+mod taskbar_v2;
+
+use disk_analyzer::{
+    find_duplicates_sync, scan_disk_sync, scan_safe_temp_clean_sync, CleanCategory, DiskScanResult,
+    DuplicateReport, ScanCancelState,
+};
+use fs_engine::{
+    compute_folder_size_sync, create_folder_sync, delete_to_trash_sync, fuzzy_search_sync,
+    get_drives, get_quick_access, list_directory_sync, open_with_default_sync, preview_file_sync,
+    rename_item_sync, reveal_in_explorer_sync, DirListing, DriveInfo, FilePreview, QuickAccessItem,
+    SearchHit,
+};
+use linux_audio_studio::{
+    get_audio_studio_snapshot_linux, set_app_session_audio_linux, set_channel_balance_linux,
+    set_mic_state_linux, write_eq_preset_linux, AudioStudioSnapshot,
+};
+use linux_perf::{
+    reset_xrandr_gamma_linux, set_display_refresh_rate_linux, ColorGradeParams,
+    KeyboardBacklightConfig, LinuxPerfConfig, LinuxPerfState, LinuxPerfTelemetry, PerfScenario,
+    TabLinkItem, ThermalPolicy,
+};
+use lock_screen::{
+    get_lock_public_state_sync, get_system_idle_seconds_linux, load_lock_config_sync,
+    save_lock_settings_sync, set_lock_auth_mode_sync, set_lock_pin_sync, sync_linux_lock_wallpaper,
+    verify_lock_credential_sync, LockIdleState, LockPublicState,
+};
+use quick_controls::{
+    connect_wifi_sync, disconnect_wifi_sync, get_audio_overview_linux, get_wifi_overview_sync,
+    set_brightness_linux, set_default_audio_device_linux, set_master_mute_linux,
+    set_master_volume_linux, AudioOverview, WifiOverview,
+};
+use shell_hud::{
+    activate_window_linux, apply_silk_wallpaper_linux, collapse_island_manual,
+    focus_main_and_switch, get_active_window_title_linux, get_hud_status_impl, hide_notch_drawer,
+    hide_perf_bento, hide_quick_flyout, hide_tray_overflow, is_lock_curtain_visible,
+    launch_target_sync, list_installed_apps_sync, list_open_windows_linux, log_line,
+    open_quick_flyout, quick_file_search_sync, set_autostart_linux, set_desktop_bundle_linux,
+    set_lock_curtain_visible, set_spotlight_visible, sync_island_fullscreen_state,
+    system_power_action_linux, toggle_hud_window_impl, toggle_notch_drawer, toggle_perf_bento,
+    toggle_tray_overflow, BackdropState, HudStatus, InstalledApp, OpenWindowItem,
+};
+use std::sync::atomic::Ordering;
+use sys_monitor::{
+    get_mini_telemetry, get_snapshot, kill_process_by_pid, set_process_priority_linux,
+    MiniTelemetry, MonitorState, SystemSnapshot,
+};
+use taskbar_v2::{
+    get_workspaces_linux, list_background_apps_sync, list_pinned_taskbar_apps_sync,
+    load_island_config_sync, open_native_tray_linux, quit_background_app_sync,
+    save_island_config_sync, switch_workspace_linux, BackgroundAppItem, IslandConfig,
+    PinnedAppItem, WorkspaceInfo,
+};
+use tauri::{AppHandle, Emitter, Manager, State, WebviewWindow};
+use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
+
+// ================= FILE EXPLORER COMMANDS =================
+
+#[tauri::command]
+fn cmd_get_drives() -> Vec<DriveInfo> {
+    get_drives()
+}
+
+#[tauri::command]
+fn cmd_get_quick_access() -> Vec<QuickAccessItem> {
+    get_quick_access()
+}
+
+#[tauri::command]
+async fn cmd_list_directory(path: String, show_hidden: bool) -> Result<DirListing, String> {
+    tokio::task::spawn_blocking(move || list_directory_sync(path, show_hidden))
+        .await
+        .map_err(|e| format!("Task join error: {}", e))?
+}
+
+#[tauri::command]
+async fn cmd_preview_file(path: String) -> Result<FilePreview, String> {
+    tokio::task::spawn_blocking(move || preview_file_sync(path))
+        .await
+        .map_err(|e| format!("Task join error: {}", e))?
+}
+
+#[tauri::command]
+async fn cmd_fuzzy_search(
+    root: String,
+    query: String,
+    max_results: Option<usize>,
+) -> Result<Vec<SearchHit>, String> {
+    let limit = max_results.unwrap_or(50);
+    tokio::task::spawn_blocking(move || fuzzy_search_sync(root, query, limit))
+        .await
+        .map_err(|e| format!("Task join error: {}", e))?
+}
+
+#[tauri::command]
+async fn cmd_folder_size(path: String) -> Result<(u64, u64), String> {
+    tokio::task::spawn_blocking(move || compute_folder_size_sync(path))
+        .await
+        .map_err(|e| format!("Task join error: {}", e))?
+}
+
+#[tauri::command]
+fn cmd_create_folder(parent: String, name: String) -> Result<String, String> {
+    create_folder_sync(parent, name)
+}
+
+#[tauri::command]
+fn cmd_rename_item(path: String, new_name: String) -> Result<String, String> {
+    rename_item_sync(path, new_name)
+}
+
+#[tauri::command]
+fn cmd_delete_to_trash(paths: Vec<String>) -> Result<usize, String> {
+    delete_to_trash_sync(paths)
+}
+
+#[tauri::command]
+fn cmd_open_item(path: String) -> Result<(), String> {
+    open_with_default_sync(path)
+}
+
+#[tauri::command]
+fn cmd_reveal_in_explorer(path: String) -> Result<(), String> {
+    reveal_in_explorer_sync(path)
+}
+
+// ================= TASK MANAGER COMMANDS =================
+
+#[tauri::command]
+async fn cmd_system_snapshot(state: State<'_, MonitorState>) -> Result<SystemSnapshot, String> {
+    get_snapshot(&state)
+}
+
+#[tauri::command]
+fn cmd_mini_telemetry(state: State<'_, MonitorState>) -> Result<MiniTelemetry, String> {
+    let active = get_active_window_title_linux();
+    get_mini_telemetry(&state, active)
+}
+
+#[tauri::command]
+fn cmd_kill_process(state: State<'_, MonitorState>, pid: u32) -> Result<bool, String> {
+    kill_process_by_pid(&state, pid)
+}
+
+#[tauri::command]
+fn cmd_set_priority(pid: u32, level: String) -> Result<(), String> {
+    set_process_priority_linux(pid, level)
+}
+
+// ================= DISK ANALYZER COMMANDS =================
+
+#[tauri::command]
+async fn cmd_scan_disk(
+    app: AppHandle,
+    cancel_state: State<'_, ScanCancelState>,
+    root_path: String,
+) -> Result<DiskScanResult, String> {
+    let cancel = cancel_state.0.clone();
+    tokio::task::spawn_blocking(move || scan_disk_sync(&app, cancel, root_path))
+        .await
+        .map_err(|e| format!("Task join error: {}", e))?
+}
+
+#[tauri::command]
+fn cmd_cancel_disk_scan(cancel_state: State<'_, ScanCancelState>) {
+    cancel_state.0.store(true, Ordering::SeqCst);
+}
+
+#[tauri::command]
+async fn cmd_find_duplicates(
+    root_path: String,
+    min_size_bytes: Option<u64>,
+) -> Result<DuplicateReport, String> {
+    let min_sz = min_size_bytes.unwrap_or(512 * 1024);
+    tokio::task::spawn_blocking(move || find_duplicates_sync(root_path, min_sz))
+        .await
+        .map_err(|e| format!("Task join error: {}", e))?
+}
+
+#[tauri::command]
+async fn cmd_scan_temp_clean() -> Result<Vec<CleanCategory>, String> {
+    tokio::task::spawn_blocking(scan_safe_temp_clean_sync)
+        .await
+        .map_err(|e| format!("Task join error: {}", e))
+}
+
+// ================= ZEN NOTCH DESKTOP SHELL & UNIVERSAL PERFORMANCE COMMANDS =================
+
+#[tauri::command]
+async fn cmd_reveal_hud(window: WebviewWindow) {
+    let label = window.label().to_string();
+    if label == "island" || label == "desktop_clock" {
+        let _ = window.show();
+    }
+    if label == "desktop_clock" {
+        let _ = window.set_always_on_bottom(true);
+    } else if label == "island" {
+        let _ = window.set_always_on_top(true);
+    }
+}
+
+#[tauri::command]
+async fn cmd_toggle_notch_drawer(app: AppHandle) -> Result<bool, String> {
+    toggle_notch_drawer(&app)
+}
+
+#[tauri::command]
+async fn cmd_hide_notch_drawer(app: AppHandle) {
+    hide_notch_drawer(&app);
+}
+
+#[tauri::command]
+async fn cmd_get_workspaces() -> Result<WorkspaceInfo, String> {
+    tokio::task::spawn_blocking(get_workspaces_linux)
+        .await
+        .map_err(|e| format!("Task join error: {}", e))
+}
+
+#[tauri::command]
+async fn cmd_switch_workspace(index: usize) -> Result<(), String> {
+    tokio::task::spawn_blocking(move || switch_workspace_linux(index))
+        .await
+        .map_err(|e| format!("Task join error: {}", e))?
+}
+
+#[tauri::command]
+async fn cmd_toggle_perf_bento(app: AppHandle) -> Result<bool, String> {
+    toggle_perf_bento(&app)
+}
+
+#[tauri::command]
+async fn cmd_hide_perf_bento(app: AppHandle) {
+    hide_perf_bento(&app);
+}
+
+#[tauri::command]
+async fn cmd_perf_get_config(state: State<'_, LinuxPerfState>) -> Result<LinuxPerfConfig, String> {
+    Ok(state.get_config())
+}
+
+#[tauri::command]
+async fn cmd_perf_get_telemetry(
+    state: State<'_, LinuxPerfState>,
+) -> Result<LinuxPerfTelemetry, String> {
+    let st = state.inner().clone();
+    tokio::task::spawn_blocking(move || st.get_telemetry())
+        .await
+        .map_err(|e| format!("Task join error: {}", e))
+}
+
+#[tauri::command]
+async fn cmd_perf_apply_scenario(
+    state: State<'_, LinuxPerfState>,
+    scenario_id: String,
+) -> Result<LinuxPerfConfig, String> {
+    let st = state.inner().clone();
+    tokio::task::spawn_blocking(move || st.apply_scenario(&scenario_id))
+        .await
+        .map_err(|e| format!("Task join error: {}", e))?
+}
+
+#[tauri::command]
+async fn cmd_perf_set_power_profile(
+    state: State<'_, LinuxPerfState>,
+    profile: u8,
+) -> Result<LinuxPerfConfig, String> {
+    let st = state.inner().clone();
+    tokio::task::spawn_blocking(move || st.set_power_profile(profile))
+        .await
+        .map_err(|e| format!("Task join error: {}", e))?
+}
+
+#[tauri::command]
+async fn cmd_perf_set_power_tuning(
+    state: State<'_, LinuxPerfState>,
+    governor: String,
+    turbo_boost: bool,
+    max_cpu_pct: u8,
+    battery_limit: u8,
+) -> Result<LinuxPerfConfig, String> {
+    let st = state.inner().clone();
+    tokio::task::spawn_blocking(move || {
+        st.set_power_tuning(governor, turbo_boost, max_cpu_pct, battery_limit)
+    })
+    .await
+    .map_err(|e| format!("Task join error: {}", e))?
+}
+
+#[tauri::command]
+async fn cmd_perf_set_thermal_policy(
+    state: State<'_, LinuxPerfState>,
+    policy: ThermalPolicy,
+) -> Result<LinuxPerfConfig, String> {
+    state.set_thermal_policy(policy)
+}
+
+#[tauri::command]
+async fn cmd_perf_set_refresh_rate(hz: u32) -> Result<u32, String> {
+    tokio::task::spawn_blocking(move || set_display_refresh_rate_linux(hz))
+        .await
+        .map_err(|e| format!("Task join error: {}", e))?
+}
+
+#[tauri::command]
+async fn cmd_perf_apply_color_grade(
+    state: State<'_, LinuxPerfState>,
+    params: ColorGradeParams,
+) -> Result<LinuxPerfConfig, String> {
+    let st = state.inner().clone();
+    tokio::task::spawn_blocking(move || st.apply_color_grade(params))
+        .await
+        .map_err(|e| format!("Task join error: {}", e))?
+}
+
+#[tauri::command]
+async fn cmd_perf_reset_color_grade(
+    state: State<'_, LinuxPerfState>,
+) -> Result<LinuxPerfConfig, String> {
+    let st = state.inner().clone();
+    tokio::task::spawn_blocking(move || st.reset_color_grade())
+        .await
+        .map_err(|e| format!("Task join error: {}", e))?
+}
+
+#[tauri::command]
+async fn cmd_perf_apply_keyboard(
+    state: State<'_, LinuxPerfState>,
+    kb: KeyboardBacklightConfig,
+) -> Result<LinuxPerfConfig, String> {
+    let st = state.inner().clone();
+    tokio::task::spawn_blocking(move || st.apply_keyboard(kb))
+        .await
+        .map_err(|e| format!("Task join error: {}", e))?
+}
+
+#[tauri::command]
+async fn cmd_perf_open_scenario_tabs(
+    state: State<'_, LinuxPerfState>,
+    scenario_id: String,
+) -> Result<usize, String> {
+    state.open_scenario_tabs(&scenario_id)
+}
+
+#[tauri::command]
+async fn cmd_perf_save_automation(
+    state: State<'_, LinuxPerfState>,
+    scenario_id: String,
+    auto_open_tabs: bool,
+    tabs: Vec<TabLinkItem>,
+    auto_switch_games: bool,
+    restore_after_game: bool,
+    game_processes: Vec<String>,
+) -> Result<LinuxPerfConfig, String> {
+    state.save_automation_and_tabs(
+        scenario_id,
+        auto_open_tabs,
+        tabs,
+        auto_switch_games,
+        restore_after_game,
+        game_processes,
+    )
+}
+
+#[tauri::command]
+async fn cmd_perf_upsert_scenario(
+    state: State<'_, LinuxPerfState>,
+    scenario: PerfScenario,
+) -> Result<LinuxPerfConfig, String> {
+    state.upsert_custom_scenario(scenario)
+}
+
+#[tauri::command]
+async fn cmd_perf_delete_scenario(
+    state: State<'_, LinuxPerfState>,
+    id: String,
+) -> Result<LinuxPerfConfig, String> {
+    state.delete_custom_scenario(&id)
+}
+
+#[tauri::command]
+async fn cmd_audio_studio_snapshot() -> Result<AudioStudioSnapshot, String> {
+    tokio::task::spawn_blocking(get_audio_studio_snapshot_linux)
+        .await
+        .map_err(|e| format!("Task join error: {}", e))?
+}
+
+#[tauri::command]
+async fn cmd_audio_set_balance(balance: f32) -> Result<(), String> {
+    tokio::task::spawn_blocking(move || set_channel_balance_linux(balance))
+        .await
+        .map_err(|e| format!("Task join error: {}", e))?
+}
+
+#[tauri::command]
+async fn cmd_audio_set_mic(volume: Option<u8>, mute: Option<bool>) -> Result<(), String> {
+    tokio::task::spawn_blocking(move || set_mic_state_linux(volume, mute))
+        .await
+        .map_err(|e| format!("Task join error: {}", e))?
+}
+
+#[tauri::command]
+async fn cmd_audio_set_app_session(
+    pid: u32,
+    volume: Option<u8>,
+    mute: Option<bool>,
+) -> Result<(), String> {
+    tokio::task::spawn_blocking(move || set_app_session_audio_linux(pid, volume, mute))
+        .await
+        .map_err(|e| format!("Task join error: {}", e))?
+}
+
+#[tauri::command]
+async fn cmd_audio_apply_eq(
+    state: State<'_, LinuxPerfState>,
+    preset: String,
+    bands_db: Vec<f64>,
+) -> Result<bool, String> {
+    let mut arr = [0.0f64; 10];
+    for (i, v) in bands_db.into_iter().take(10).enumerate() {
+        arr[i] = v.clamp(-12.0, 12.0);
+    }
+    if let Ok(mut g) = state.0.lock() {
+        g.config.eq_preset = preset;
+        g.config.eq_bands_db = arr;
+        let _ = linux_perf::save_perf_config(&g.config);
+    }
+    write_eq_preset_linux(&arr)
+}
+
+#[tauri::command]
+async fn cmd_audio_open_mixer() -> Result<(), String> {
+    launch_target_sync("pavucontrol".into())
+}
+
+#[tauri::command]
+async fn cmd_audio_open_eq() -> Result<(), String> {
+    launch_target_sync("easyeffects".into())
+}
+
+#[tauri::command]
+async fn cmd_open_quick_flyout(app: AppHandle, tab: String) -> Result<bool, String> {
+    open_quick_flyout(&app, &tab)
+}
+
+#[tauri::command]
+async fn cmd_hide_quick_flyout(app: AppHandle) {
+    hide_quick_flyout(&app);
+}
+
+#[tauri::command]
+async fn cmd_get_wifi_overview(rescan: Option<bool>) -> Result<WifiOverview, String> {
+    let do_scan = rescan.unwrap_or(false);
+    tokio::task::spawn_blocking(move || get_wifi_overview_sync(do_scan))
+        .await
+        .map_err(|e| format!("Task join error: {}", e))
+}
+
+#[tauri::command]
+async fn cmd_connect_wifi(
+    ssid: String,
+    password: Option<String>,
+    open: Option<bool>,
+) -> Result<String, String> {
+    let is_open = open.unwrap_or(false);
+    tokio::task::spawn_blocking(move || connect_wifi_sync(ssid, password, is_open))
+        .await
+        .map_err(|e| format!("Task join error: {}", e))?
+}
+
+#[tauri::command]
+async fn cmd_disconnect_wifi() -> Result<(), String> {
+    tokio::task::spawn_blocking(disconnect_wifi_sync)
+        .await
+        .map_err(|e| format!("Task join error: {}", e))?
+}
+
+#[tauri::command]
+async fn cmd_get_audio_overview(include_brightness: Option<bool>) -> Result<AudioOverview, String> {
+    let inc_b = include_brightness.unwrap_or(false);
+    tokio::task::spawn_blocking(move || get_audio_overview_linux(inc_b))
+        .await
+        .map_err(|e| format!("Task join error: {}", e))?
+}
+
+#[tauri::command]
+async fn cmd_set_master_volume(percent: u8) -> Result<u8, String> {
+    tokio::task::spawn_blocking(move || set_master_volume_linux(percent))
+        .await
+        .map_err(|e| format!("Task join error: {}", e))?
+}
+
+#[tauri::command]
+async fn cmd_set_master_mute(mute: bool) -> Result<bool, String> {
+    tokio::task::spawn_blocking(move || set_master_mute_linux(mute))
+        .await
+        .map_err(|e| format!("Task join error: {}", e))?
+}
+
+#[tauri::command]
+async fn cmd_set_default_audio_device(device_id: String) -> Result<(), String> {
+    tokio::task::spawn_blocking(move || set_default_audio_device_linux(&device_id))
+        .await
+        .map_err(|e| format!("Task join error: {}", e))?
+}
+
+#[tauri::command]
+async fn cmd_set_brightness(percent: u8) -> Result<u8, String> {
+    tokio::task::spawn_blocking(move || set_brightness_linux(percent))
+        .await
+        .map_err(|e| format!("Task join error: {}", e))?
+}
+
+#[tauri::command]
+async fn cmd_open_lock_curtain(app: AppHandle) {
+    set_lock_curtain_visible(&app, true);
+}
+
+#[tauri::command]
+async fn cmd_unlock_curtain(app: AppHandle, pin: Option<String>) -> Result<bool, String> {
+    let secret = pin.unwrap_or_default();
+    let ok = tokio::task::spawn_blocking(move || verify_lock_credential_sync(&secret))
+        .await
+        .map_err(|e| format!("Task join error: {}", e))??;
+    if ok {
+        set_lock_curtain_visible(&app, false);
+    }
+    Ok(ok)
+}
+
+#[tauri::command]
+async fn cmd_get_lock_state() -> Result<LockPublicState, String> {
+    Ok(get_lock_public_state_sync())
+}
+
+#[tauri::command]
+async fn cmd_save_lock_settings(
+    idle_state: State<'_, LockIdleState>,
+    display_name: String,
+    show_on_startup: bool,
+    idle_minutes: u32,
+) -> Result<LockPublicState, String> {
+    save_lock_settings_sync(display_name, show_on_startup, idle_minutes, &idle_state.0)
+}
+
+#[tauri::command]
+async fn cmd_set_lock_pin(new_pin: String) -> Result<LockPublicState, String> {
+    set_lock_pin_sync(new_pin)
+}
+
+#[tauri::command]
+async fn cmd_set_lock_auth_mode(mode: String) -> Result<LockPublicState, String> {
+    set_lock_auth_mode_sync(mode)
+}
+
+#[tauri::command]
+async fn cmd_sync_lock_wallpaper() -> Result<String, String> {
+    tokio::task::spawn_blocking(sync_linux_lock_wallpaper)
+        .await
+        .map_err(|e| format!("Task join error: {}", e))?
+}
+
+#[tauri::command]
+async fn cmd_hide_spotlight(app: AppHandle) {
+    set_spotlight_visible(&app, false);
+}
+
+#[tauri::command]
+async fn cmd_get_island_config() -> Result<IslandConfig, String> {
+    Ok(load_island_config_sync())
+}
+
+#[tauri::command]
+async fn cmd_save_island_config(
+    app: AppHandle,
+    config: IslandConfig,
+) -> Result<IslandConfig, String> {
+    let saved = save_island_config_sync(config)?;
+    let _ = app.emit("island-config-changed", &saved);
+    Ok(saved)
+}
+
+#[tauri::command]
+async fn cmd_list_pinned_apps(force_rescan: Option<bool>) -> Result<Vec<PinnedAppItem>, String> {
+    let force = force_rescan.unwrap_or(false);
+    tokio::task::spawn_blocking(move || list_pinned_taskbar_apps_sync(force))
+        .await
+        .map_err(|e| format!("Task join error: {}", e))
+}
+
+#[tauri::command]
+async fn cmd_list_background_apps() -> Result<Vec<BackgroundAppItem>, String> {
+    tokio::task::spawn_blocking(list_background_apps_sync)
+        .await
+        .map_err(|e| format!("Task join error: {}", e))
+}
+
+#[tauri::command]
+async fn cmd_quit_background_app(exe_name: String) -> Result<usize, String> {
+    tokio::task::spawn_blocking(move || quit_background_app_sync(exe_name))
+        .await
+        .map_err(|e| format!("Task join error: {}", e))?
+}
+
+#[tauri::command]
+async fn cmd_open_native_tray(app: AppHandle) -> Result<(), String> {
+    hide_tray_overflow(&app);
+    tokio::task::spawn_blocking(open_native_tray_linux)
+        .await
+        .map_err(|e| format!("Task join error: {}", e))?
+}
+
+#[tauri::command]
+async fn cmd_toggle_tray_overflow(app: AppHandle) -> Result<bool, String> {
+    toggle_tray_overflow(&app)
+}
+
+#[tauri::command]
+async fn cmd_hide_tray_overflow(app: AppHandle) {
+    hide_tray_overflow(&app);
+}
+
+#[tauri::command]
+async fn cmd_collapse_island(app: AppHandle) {
+    collapse_island_manual(&app);
+}
+
+#[tauri::command]
+async fn cmd_quick_file_search(query: String) -> Result<Vec<SearchHit>, String> {
+    tokio::task::spawn_blocking(move || quick_file_search_sync(query))
+        .await
+        .map_err(|e| format!("Task join error: {}", e))
+}
+
+#[tauri::command]
+async fn cmd_set_backdrop(
+    backdrop_state: State<'_, BackdropState>,
+    mode: String,
+) -> Result<String, String> {
+    if let Ok(mut guard) = backdrop_state.0.lock() {
+        *guard = mode.clone();
+    }
+    Ok(mode)
+}
+
+#[tauri::command]
+async fn cmd_toggle_hud(app: AppHandle, kind: String) -> Result<bool, String> {
+    toggle_hud_window_impl(&app, &kind)
+}
+
+#[tauri::command]
+async fn cmd_set_desktop_bundle(app: AppHandle, enable: bool) -> Result<bool, String> {
+    set_desktop_bundle_linux(&app, enable)
+}
+
+#[tauri::command]
+async fn cmd_apply_silk_wallpaper() -> Result<String, String> {
+    apply_silk_wallpaper_linux()
+}
+
+#[tauri::command]
+async fn cmd_set_autostart(enable: bool) -> Result<bool, String> {
+    set_autostart_linux(enable)
+}
+
+#[tauri::command]
+async fn cmd_get_hud_status(
+    app: AppHandle,
+    backdrop_state: State<'_, BackdropState>,
+) -> Result<HudStatus, String> {
+    Ok(get_hud_status_impl(&app, &backdrop_state))
+}
+
+#[tauri::command]
+async fn cmd_focus_main_module(app: AppHandle, module: String) -> Result<(), String> {
+    focus_main_and_switch(&app, module)
+}
+
+#[tauri::command]
+async fn cmd_list_installed_apps() -> Result<Vec<InstalledApp>, String> {
+    tokio::task::spawn_blocking(list_installed_apps_sync)
+        .await
+        .map_err(|e| format!("Task join error: {}", e))
+}
+
+#[tauri::command]
+async fn cmd_list_open_windows() -> Result<Vec<OpenWindowItem>, String> {
+    tokio::task::spawn_blocking(list_open_windows_linux)
+        .await
+        .map_err(|e| format!("Task join error: {}", e))
+}
+
+#[tauri::command]
+async fn cmd_activate_window(hwnd: isize) -> Result<(), String> {
+    activate_window_linux(hwnd)
+}
+
+#[tauri::command]
+async fn cmd_system_power(app: AppHandle, action: String) -> Result<(), String> {
+    if action == "lock" {
+        set_lock_curtain_visible(&app, false);
+    }
+    system_power_action_linux(&action)
+}
+
+#[tauri::command]
+async fn cmd_launch_target(target: String) -> Result<(), String> {
+    launch_target_sync(target)
+}
+
+#[tauri::command]
+async fn cmd_quit_app(app: AppHandle) {
+    reset_xrandr_gamma_linux();
+    app.exit(0);
+}
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    let is_startup_mode = std::env::args().any(|a| a == "--startup");
+    log_line(&format!("=== Aether Debian Zen Notch started (startup={}) ===", is_startup_mode));
+
+    let perf_state = LinuxPerfState::new();
+    let perf_for_setup = perf_state.clone();
+
+    tauri::Builder::default()
+        .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_global_shortcut::Builder::new().build())
+        .manage(MonitorState::new())
+        .manage(ScanCancelState::new())
+        .manage(BackdropState::new())
+        .manage(LockIdleState::new())
+        .manage(perf_state)
+        .setup(move |app| {
+            perf_for_setup.spawn_background_loops();
+            if let Some(main_win) = app.get_webview_window("main") {
+                let app_handle = app.handle().clone();
+                let main_clone = main_win.clone();
+                main_win.on_window_event(move |event| {
+                    if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                        let hud_active = app_handle.get_webview_window("island").is_some()
+                            || app_handle.get_webview_window("desktop_clock").is_some();
+                        if hud_active {
+                            api.prevent_close();
+                            let _ = main_clone.hide();
+                        }
+                    }
+                });
+
+                if is_startup_mode {
+                    let _ = main_win.hide();
+                    let _ = set_desktop_bundle_linux(app.handle(), true);
+                    if load_lock_config_sync().show_on_startup {
+                        let h_boot = app.handle().clone();
+                        tauri::async_runtime::spawn(async move {
+                            tokio::time::sleep(std::time::Duration::from_millis(650)).await;
+                            set_lock_curtain_visible(&h_boot, true);
+                        });
+                    }
+                }
+            }
+
+            // Watchdog: fullscreen & manual-collapse auto-hide + top-edge peek for Zen Notch
+            let h_watch = app.handle().clone();
+            tauri::async_runtime::spawn(async move {
+                let fs_hidden = std::sync::atomic::AtomicBool::new(false);
+                let mut interval = tokio::time::interval(std::time::Duration::from_millis(320));
+                loop {
+                    interval.tick().await;
+                    if h_watch.get_webview_window("island").is_some() {
+                        sync_island_fullscreen_state(&h_watch, &fs_hidden);
+                    }
+                }
+            });
+
+            // Idle Lock Curtain watcher
+            let h_idle = app.handle().clone();
+            let idle_cfg = app.state::<LockIdleState>().0.clone();
+            tauri::async_runtime::spawn(async move {
+                let mut interval = tokio::time::interval(std::time::Duration::from_secs(5));
+                loop {
+                    interval.tick().await;
+                    let mins = idle_cfg.load(Ordering::SeqCst);
+                    if mins > 0 && !is_lock_curtain_visible(&h_idle) {
+                        if get_system_idle_seconds_linux() >= (mins as u64) * 60 {
+                            set_lock_curtain_visible(&h_idle, true);
+                        }
+                    }
+                }
+            });
+
+            // Global Hotkeys (ignore registration failure gracefully in headless/nested sessions)
+            let h1 = app.handle().clone();
+            let _ = app.global_shortcut().on_shortcut(
+                Shortcut::new(Some(Modifiers::ALT), Code::Space),
+                move |_a, _s, ev| {
+                    if ev.state() == ShortcutState::Pressed {
+                        let h = h1.clone();
+                        tauri::async_runtime::spawn(async move {
+                            let _ = toggle_hud_window_impl(&h, "spotlight");
+                        });
+                    }
+                },
+            );
+
+            let h2 = app.handle().clone();
+            let _ = app.global_shortcut().on_shortcut(
+                Shortcut::new(Some(Modifiers::CONTROL | Modifiers::SHIFT), Code::Space),
+                move |_a, _s, ev| {
+                    if ev.state() == ShortcutState::Pressed {
+                        let h = h2.clone();
+                        tauri::async_runtime::spawn(async move {
+                            let _ = toggle_hud_window_impl(&h, "spotlight");
+                        });
+                    }
+                },
+            );
+
+            let h_lock = app.handle().clone();
+            let _ = app.global_shortcut().on_shortcut(
+                Shortcut::new(Some(Modifiers::ALT), Code::KeyL),
+                move |_a, _s, ev| {
+                    if ev.state() == ShortcutState::Pressed {
+                        let h = h_lock.clone();
+                        tauri::async_runtime::spawn(async move {
+                            if !is_lock_curtain_visible(&h) {
+                                set_lock_curtain_visible(&h, true);
+                            }
+                        });
+                    }
+                },
+            );
+
+            let h_super_l = app.handle().clone();
+            let _ = app.global_shortcut().on_shortcut(
+                Shortcut::new(Some(Modifiers::SUPER), Code::KeyL),
+                move |_a, _s, ev| {
+                    if ev.state() == ShortcutState::Pressed {
+                        let h = h_super_l.clone();
+                        tauri::async_runtime::spawn(async move {
+                            if !is_lock_curtain_visible(&h) {
+                                set_lock_curtain_visible(&h, true);
+                            }
+                        });
+                    }
+                },
+            );
+
+            let h_exp = app.handle().clone();
+            let _ = app.global_shortcut().on_shortcut(
+                Shortcut::new(Some(Modifiers::CONTROL | Modifiers::SHIFT), Code::KeyE),
+                move |_a, _s, ev| {
+                    if ev.state() == ShortcutState::Pressed {
+                        let h = h_exp.clone();
+                        tauri::async_runtime::spawn(async move {
+                            if !is_lock_curtain_visible(&h) {
+                                let _ = focus_main_and_switch(&h, "explorer".into());
+                            }
+                        });
+                    }
+                },
+            );
+
+            let h_tm = app.handle().clone();
+            let _ = app.global_shortcut().on_shortcut(
+                Shortcut::new(Some(Modifiers::CONTROL | Modifiers::SHIFT), Code::KeyM),
+                move |_a, _s, ev| {
+                    if ev.state() == ShortcutState::Pressed {
+                        let h = h_tm.clone();
+                        tauri::async_runtime::spawn(async move {
+                            if !is_lock_curtain_visible(&h) {
+                                let _ = focus_main_and_switch(&h, "taskmgr".into());
+                            }
+                        });
+                    }
+                },
+            );
+
+            let h_disk = app.handle().clone();
+            let _ = app.global_shortcut().on_shortcut(
+                Shortcut::new(Some(Modifiers::CONTROL | Modifiers::SHIFT), Code::KeyD),
+                move |_a, _s, ev| {
+                    if ev.state() == ShortcutState::Pressed {
+                        let h = h_disk.clone();
+                        tauri::async_runtime::spawn(async move {
+                            if !is_lock_curtain_visible(&h) {
+                                let _ = focus_main_and_switch(&h, "disk".into());
+                            }
+                        });
+                    }
+                },
+            );
+
+            let h_perf = app.handle().clone();
+            let _ = app.global_shortcut().on_shortcut(
+                Shortcut::new(Some(Modifiers::CONTROL | Modifiers::SHIFT), Code::KeyP),
+                move |_a, _s, ev| {
+                    if ev.state() == ShortcutState::Pressed {
+                        let h = h_perf.clone();
+                        tauri::async_runtime::spawn(async move {
+                            if !is_lock_curtain_visible(&h) {
+                                let _ = toggle_perf_bento(&h);
+                            }
+                        });
+                    }
+                },
+            );
+
+            // Global Scenarios hotkeys: Ctrl+Alt+1..5
+            let scenario_keys = [
+                (Code::Digit1, "gaming"),
+                (Code::Digit2, "coding"),
+                (Code::Digit3, "research"),
+                (Code::Digit4, "relax"),
+                (Code::Digit5, "cinema"),
+            ];
+            for (code, sc_id) in scenario_keys {
+                let perf_hk = perf_for_setup.clone();
+                let sc_name = sc_id.to_string();
+                let _ = app.global_shortcut().on_shortcut(
+                    Shortcut::new(Some(Modifiers::CONTROL | Modifiers::ALT), code),
+                    move |_a, _s, ev| {
+                        if ev.state() == ShortcutState::Pressed {
+                            let st = perf_hk.clone();
+                            let id = sc_name.clone();
+                            tauri::async_runtime::spawn_blocking(move || {
+                                let _ = st.apply_scenario(&id);
+                            });
+                        }
+                    },
+                );
+            }
+
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![
+            cmd_get_drives,
+            cmd_get_quick_access,
+            cmd_list_directory,
+            cmd_preview_file,
+            cmd_fuzzy_search,
+            cmd_folder_size,
+            cmd_create_folder,
+            cmd_rename_item,
+            cmd_delete_to_trash,
+            cmd_open_item,
+            cmd_reveal_in_explorer,
+            cmd_system_snapshot,
+            cmd_mini_telemetry,
+            cmd_kill_process,
+            cmd_set_priority,
+            cmd_scan_disk,
+            cmd_cancel_disk_scan,
+            cmd_find_duplicates,
+            cmd_scan_temp_clean,
+            cmd_reveal_hud,
+            cmd_toggle_notch_drawer,
+            cmd_hide_notch_drawer,
+            cmd_get_workspaces,
+            cmd_switch_workspace,
+            cmd_toggle_perf_bento,
+            cmd_hide_perf_bento,
+            cmd_perf_get_config,
+            cmd_perf_get_telemetry,
+            cmd_perf_apply_scenario,
+            cmd_perf_set_power_profile,
+            cmd_perf_set_power_tuning,
+            cmd_perf_set_thermal_policy,
+            cmd_perf_set_refresh_rate,
+            cmd_perf_apply_color_grade,
+            cmd_perf_reset_color_grade,
+            cmd_perf_apply_keyboard,
+            cmd_perf_open_scenario_tabs,
+            cmd_perf_save_automation,
+            cmd_perf_upsert_scenario,
+            cmd_perf_delete_scenario,
+            cmd_audio_studio_snapshot,
+            cmd_audio_set_balance,
+            cmd_audio_set_mic,
+            cmd_audio_set_app_session,
+            cmd_audio_apply_eq,
+            cmd_audio_open_mixer,
+            cmd_audio_open_eq,
+            cmd_open_quick_flyout,
+            cmd_hide_quick_flyout,
+            cmd_get_wifi_overview,
+            cmd_connect_wifi,
+            cmd_disconnect_wifi,
+            cmd_get_audio_overview,
+            cmd_set_master_volume,
+            cmd_set_master_mute,
+            cmd_set_default_audio_device,
+            cmd_set_brightness,
+            cmd_open_lock_curtain,
+            cmd_unlock_curtain,
+            cmd_get_lock_state,
+            cmd_save_lock_settings,
+            cmd_set_lock_pin,
+            cmd_set_lock_auth_mode,
+            cmd_sync_lock_wallpaper,
+            cmd_hide_spotlight,
+            cmd_get_island_config,
+            cmd_save_island_config,
+            cmd_list_pinned_apps,
+            cmd_list_background_apps,
+            cmd_quit_background_app,
+            cmd_open_native_tray,
+            cmd_toggle_tray_overflow,
+            cmd_hide_tray_overflow,
+            cmd_collapse_island,
+            cmd_quick_file_search,
+            cmd_set_backdrop,
+            cmd_toggle_hud,
+            cmd_set_desktop_bundle,
+            cmd_apply_silk_wallpaper,
+            cmd_set_autostart,
+            cmd_get_hud_status,
+            cmd_focus_main_module,
+            cmd_list_installed_apps,
+            cmd_list_open_windows,
+            cmd_activate_window,
+            cmd_system_power,
+            cmd_launch_target,
+            cmd_quit_app,
+        ])
+        .build(tauri::generate_context!())
+        .expect("error while building Aether Debian")
+        .run(|_app_handle, event| {
+            if matches!(event, tauri::RunEvent::Exit) {
+                reset_xrandr_gamma_linux();
+            }
+        });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::collections::HashMap;
+
+    #[test]
+    fn test_debian_core_engines() {
+        let drives = get_drives();
+        assert!(!drives.is_empty(), "Should detect root Linux filesystem");
+        let qa = get_quick_access();
+        assert!(!qa.is_empty(), "Should detect Linux Quick Access paths");
+        let listing = list_directory_sync("/".into(), false).expect("Should list /");
+        assert!(!listing.entries.is_empty(), "/ should contain directories");
+
+        // File CRUD + Preview + Duplicate check in /tmp
+        let tmp_dir = format!("/tmp/aether_deb_test_{}", std::process::id());
+        let _ = std::fs::create_dir_all(&tmp_dir);
+        let sub = create_folder_sync(tmp_dir.clone(), "sub_test".into()).expect("create_folder");
+        assert!(std::path::Path::new(&sub).exists());
+        let renamed = rename_item_sync(sub, "sub_renamed".into()).expect("rename");
+        assert!(std::path::Path::new(&renamed).exists());
+        let f1 = format!("{}/a.txt", tmp_dir);
+        let f2 = format!("{}/b.txt", tmp_dir);
+        let payload = "Aether Debian Zen Notch Test Payload\n".repeat(40);
+        std::fs::write(&f1, &payload).unwrap();
+        std::fs::write(&f2, &payload).unwrap();
+        let prev = preview_file_sync(f1.clone()).expect("preview_file");
+        assert_eq!(prev.kind, "text");
+        let dups = find_duplicates_sync(tmp_dir.clone(), 1024).expect("find_duplicates");
+        assert_eq!(dups.groups.len(), 1, "Should detect exact BLAKE3 duplicate pair");
+        let _ = delete_to_trash_sync(vec![tmp_dir]);
+
+        // System Monitor & Linux Ports
+        let monitor = MonitorState::new();
+        let snap = get_snapshot(&monitor).expect("system snapshot");
+        assert!(snap.process_count >= 1);
+        let _ports = sys_monitor::collect_linux_ports(&HashMap::new());
+
+        // Taskbar v2, Pinned Apps, Background Apps, Workspaces
+        let cfg = load_island_config_sync();
+        assert!(cfg.show_pinned_apps);
+        let _pinned = list_pinned_taskbar_apps_sync(false);
+        let _bg = list_background_apps_sync();
+        let ws = get_workspaces_linux();
+        assert!(ws.total >= 1);
+
+        // Lock Screen (must reject empty & wrong secrets, accept valid custom password)
+        let lock_st = get_lock_public_state_sync();
+        assert!(!lock_st.display_name.is_empty());
+        assert!(!verify_lock_credential_sync("").unwrap(), "Empty secret must never unlock");
+        let _ = set_lock_pin_sync("AetherTest!2026".into()).expect("set custom password");
+        assert!(verify_lock_credential_sync("AetherTest!2026").unwrap());
+        assert!(!verify_lock_credential_sync("WrongPass").unwrap());
+        let _ = set_lock_auth_mode_sync("system".into()).expect("restore system PAM mode");
+
+        // Universal Performance & Kelvin Math + Audio Studio + Wi-Fi
+        let perf = LinuxPerfState::new();
+        let tel = perf.get_telemetry();
+        assert!(!tel.supported_hz.is_empty());
+        let (r, g, b) = linux_perf::kelvin_to_rgb(6500);
+        assert!(r > 0.9 && g > 0.9 && b > 0.9);
+        let _audio = get_audio_overview_linux(false).expect("audio overview");
+        let _studio = get_audio_studio_snapshot_linux().expect("audio studio");
+        let _wifi = get_wifi_overview_sync(false);
+        let _clean = scan_safe_temp_clean_sync();
+    }
+}
