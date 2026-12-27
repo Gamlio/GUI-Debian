@@ -874,7 +874,7 @@ export function ExplorerView({
                 <button
                   type="button"
                   onClick={() => {
-                    navigator.clipboard?.writeText(selectedEntry.path);
+                    navigator.clipboard?.writeText(selectedEntry.path).catch(() => {});
                     notify("Đã sao chép đường dẫn");
                   }}
                   className="py-1.5 rounded-xl bg-white/[0.05] hover:bg-white/[0.09] text-[11.5px] flex items-center justify-center gap-1"

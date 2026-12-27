@@ -117,11 +117,17 @@ export function DiskAnalyzerView({ drives }: DiskAnalyzerViewProps) {
 
   useEffect(() => {
     let unlisten: (() => void) | undefined;
-    listen<DiskScanProgress>("disk-scan-progress", (e) => {
-      setProgress(e.payload);
-    }).then((fn) => {
-      unlisten = fn;
-    });
+    try {
+      listen<DiskScanProgress>("disk-scan-progress", (e) => {
+        setProgress(e.payload);
+      })
+        .then((fn) => {
+          unlisten = fn;
+        })
+        .catch(() => {});
+    } catch {
+      // browser preview fallback
+    }
     return () => {
       unlisten?.();
     };

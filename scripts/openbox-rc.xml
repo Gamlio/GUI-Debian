@@ -50,22 +50,28 @@
   </dock>
   <keyboard>
     <chainQuitKey>C-g</chainQuitKey>
-    <!-- Super key opens Aether Spotlight -->
-    <keybind key="Super_L">
+    <!-- Solo Super tap-release (via xcape -> A-F12) opens Aether Spotlight without breaking Super+L/I/1..3! -->
+    <keybind key="A-F12">
       <action name="Execute">
-        <command>xdotool key alt+space</command>
+        <command>aether-debian --toggle-spotlight</command>
       </action>
     </keybind>
-    <!-- Super+L locks screen with Aether PAM Lock Curtain -->
+    <!-- Super+L locks screen immediately via Unix IPC (zero xdotool held-modifier bug!) -->
     <keybind key="W-l">
       <action name="Execute">
-        <command>xdotool key alt+l</command>
+        <command>aether-debian --lock</command>
       </action>
     </keybind>
-    <!-- Super+I opens Aether Standalone System Settings -->
+    <!-- Super+I opens Aether Standalone System Settings via Unix IPC -->
     <keybind key="W-i">
       <action name="Execute">
-        <command>xdotool key ctrl+shift+i</command>
+        <command>aether-debian --open-settings</command>
+      </action>
+    </keybind>
+    <!-- Super+P toggles Performance Bento via Unix IPC -->
+    <keybind key="W-p">
+      <action name="Execute">
+        <command>aether-debian --toggle-perf</command>
       </action>
     </keybind>
     <!-- Workspace Switching -->
@@ -90,6 +96,14 @@
     </keybind>
     <keybind key="W-Down">
       <action name="Iconify"/>
+    </keybind>
+    <keybind key="W-Left">
+      <action name="UnmaximizeFull"/>
+      <action name="MoveResizeTo"><x>0</x><y>0</y><width>50%</width><height>100%</height></action>
+    </keybind>
+    <keybind key="W-Right">
+      <action name="UnmaximizeFull"/>
+      <action name="MoveResizeTo"><x>-0</x><y>0</y><width>50%</width><height>100%</height></action>
     </keybind>
   </keyboard>
   <applications>
@@ -181,6 +195,7 @@
       <layer>below</layer>
       <skip_taskbar>yes</skip_taskbar>
       <skip_pager>yes</skip_pager>
+      <focusable>no</focusable>
     </application>
   </applications>
 </openbox_config>

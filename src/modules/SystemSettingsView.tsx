@@ -139,14 +139,27 @@ export function SystemSettingsView({
   };
 
   const visibleCategories = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    if (!q) return CATEGORIES;
-    return CATEGORIES.filter(
-      (c) =>
-        c.label.toLowerCase().includes(q) ||
-        c.tag.toLowerCase().includes(q) ||
-        c.keywords.includes(q)
-    );
+    const qNorm = search
+      .trim()
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/đ/g, "d")
+      .replace(/Đ/g, "d")
+      .toLowerCase();
+    if (!qNorm) return CATEGORIES;
+    return CATEGORIES.filter((c) => {
+      const lblNorm = c.label
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .replace(/đ/g, "d")
+        .replace(/Đ/g, "d")
+        .toLowerCase();
+      return (
+        lblNorm.includes(qNorm) ||
+        c.tag.toLowerCase().includes(qNorm) ||
+        c.keywords.includes(qNorm)
+      );
+    });
   }, [search]);
 
   return (

@@ -39,7 +39,7 @@ echo "==> [1/4] Checking runtime packages for Standalone Debian XSession (Zero G
 if [[ "$SKIP_DEPS" -eq 0 ]]; then
   run_cmd $SUDO apt-get update
   run_cmd $SUDO apt-get install -y \
-    openbox picom feh wmctrl xdotool x11-xserver-utils xinput xprintidle \
+    openbox picom feh wmctrl xdotool xcape x11-xserver-utils xinput xprintidle \
     lxpolkit ufw unattended-upgrades \
     network-manager network-manager-gnome \
     bluez blueman \

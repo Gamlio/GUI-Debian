@@ -702,13 +702,3 @@ pub fn quit_background_app_sync(exe_name: String) -> Result<usize, String> {
     }
     Ok(killed)
 }
-
-pub fn open_native_tray_linux() -> Result<(), String> {
-    // Open system settings / tray helper gracefully if present
-    for cmd in ["gnome-control-center", "systemsettings", "pavucontrol"] {
-        if Command::new(cmd).spawn().is_ok() {
-            return Ok(());
-        }
-    }
-    Ok(())
-}

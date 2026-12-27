@@ -77,8 +77,13 @@ pub fn log_line(msg: &str) {
 
 pub fn detect_desktop_session_linux() -> String {
     if let Ok(v) = std::env::var("AETHER_SESSION") {
-        if v == "1" {
-            return "Aether XSession".into();
+        let trimmed = v.trim();
+        if !trimmed.is_empty() {
+            return if trimmed == "1" {
+                "Aether XSession".into()
+            } else {
+                trimmed.to_string()
+            };
         }
     }
     std::env::var("XDG_CURRENT_DESKTOP")
@@ -188,13 +193,22 @@ pub fn activate_window_linux(wid: isize) -> Result<(), String> {
 fn check_fullscreen_and_bottom_cursor_linux(screen_h: f64) -> (bool, bool, bool) {
     let mut is_fs = false;
     if let Some(wid) = active_x11_window_id() {
-        if let Ok(out) = Command::new("xprop")
-            .args(["-id", &wid.to_string(), "_NET_WM_STATE"])
+        // Ignore Aether's own windows (e.g. Lock Curtain / Main) so they never falsely trigger fullscreen-hide
+        let title = Command::new("xdotool")
+            .args(["getwindowname", &wid.to_string()])
             .output()
-        {
-            let txt = String::from_utf8_lossy(&out.stdout);
-            if txt.contains("_NET_WM_STATE_FULLSCREEN") {
-                is_fs = true;
+            .ok()
+            .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
+            .unwrap_or_default();
+        if !title.starts_with("Aether ") {
+            if let Ok(out) = Command::new("xprop")
+                .args(["-id", &wid.to_string(), "_NET_WM_STATE"])
+                .output()
+            {
+                let txt = String::from_utf8_lossy(&out.stdout);
+                if txt.contains("_NET_WM_STATE_FULLSCREEN") {
+                    is_fs = true;
+                }
             }
         }
     }
@@ -606,6 +620,10 @@ pub fn hide_tray_overflow(app: &AppHandle) {
 
 pub fn set_spotlight_visible(app: &AppHandle, show: bool) {
     if show {
+        // Hide desktop_clock behind Spotlight so giant 120px clock never bleeds through Spotlight!
+        if let Some(clk) = app.get_webview_window("desktop_clock") {
+            let _ = clk.hide();
+        }
         hide_other_overlays(app, "spotlight");
         if let Some(win) = app.get_webview_window("spotlight") {
             record_overlay_open("spotlight");
@@ -614,9 +632,37 @@ pub fn set_spotlight_visible(app: &AppHandle, show: bool) {
             let _ = win.set_focus();
             let _ = win.emit("spotlight-opened", ());
         }
-    } else if let Some(win) = app.get_webview_window("spotlight") {
-        let _ = win.hide();
+    } else {
+        if let Some(win) = app.get_webview_window("spotlight") {
+            let _ = win.hide();
+        }
+        if !is_lock_curtain_visible(app) {
+            if let Some(clk) = app.get_webview_window("desktop_clock") {
+                let _ = clk.show();
+                let _ = clk.set_always_on_bottom(true);
+            }
+        }
     }
+}
+
+/// Deterministic Spotlight toggle for Super / Alt+Space / Ctrl+Shift+Space hotkeys
+/// (bypasses mouse-blur debounce so keyboard toggling never drops a press!).
+pub fn toggle_spotlight_from_hotkey(app: &AppHandle) -> Result<bool, String> {
+    log_line("toggle_spotlight_from_hotkey");
+    if is_lock_curtain_visible(app) {
+        return Ok(false);
+    }
+    if let Some(existing) = app.get_webview_window("spotlight") {
+        if existing.is_visible().unwrap_or(false) {
+            set_spotlight_visible(app, false);
+            return Ok(false);
+        }
+        set_spotlight_visible(app, true);
+        return Ok(true);
+    }
+    let _ = ensure_hud_window(app, "spotlight", false)?;
+    set_spotlight_visible(app, true);
+    Ok(true)
 }
 
 pub fn set_lock_curtain_visible(app: &AppHandle, show: bool) {
@@ -802,11 +848,7 @@ pub fn system_power_action_linux(action: &str) -> Result<(), String> {
             let _ = Command::new("pavucontrol").spawn();
         }
         "settings" => {
-            for cmd in ["gnome-control-center", "systemsettings", "xfce4-settings-manager"] {
-                if Command::new(cmd).spawn().is_ok() {
-                    break;
-                }
-            }
+            // Handled directly inside cmd_system_power via focus_main_and_switch("settings")
         }
         _ => return Err(format!("Hành động không hỗ trợ: {}", action)),
     }
@@ -824,42 +866,14 @@ fn monitor_logical_size(app: &AppHandle) -> (f64, f64) {
     }
 }
 
-pub fn ensure_hud_window(app: &AppHandle, kind: &str, auto_show: bool) -> Result<WebviewWindow, String> {
-    let label = match kind {
-        "island"
-        | "corner_ws"
-        | "corner_tel"
-        | "notch_drawer"
-        | "desktop_clock"
-        | "spotlight"
-        | "tray_overflow"
-        | "lock_curtain"
-        | "wifi_flyout"
-        | "audio_flyout"
-        | "calendar_flyout"
-        | "perf_bento" => kind,
-        _ => return Err(format!("HUD window không hợp lệ: {}", kind)),
-    };
-
-    if let Some(existing) = app.get_webview_window(label) {
-        if auto_show {
-            let _ = existing.show();
-            if label == "spotlight" {
-                let _ = existing.set_focus();
-            }
-        }
-        return Ok(existing);
-    }
-
-    let (screen_w, screen_h) = monitor_logical_size(app);
+fn compute_hud_geometry(label: &str, screen_w: f64, screen_h: f64) -> (f64, f64, f64, f64, bool, bool) {
     let dock_w = 680.0_f64.min(screen_w - 32.0);
     let dock_h = 56.0;
     let dock_margin = 16.0;
     let dock_top = screen_h - dock_h - dock_margin;
     let dock_right = (screen_w + dock_w) / 2.0;
 
-    // Mẫu 1 Approved Layout: Bottom Pure Capsule (No Clock) + Center Desktop Clock + 2 Top Corner Micro-Pills + Split Wi-Fi/Audio Slide-ups
-    let (win_w, win_h, win_x, win_y, on_top, on_bottom) = match label {
+    match label {
         "island" => (dock_w, dock_h, (screen_w - dock_w) / 2.0, dock_top, true, false),
         "corner_ws" => (116.0, 36.0, 20.0, 14.0, true, false),
         "corner_tel" => (248.0, 36.0, (screen_w - 248.0 - 20.0).max(140.0), 14.0, true, false),
@@ -909,7 +923,65 @@ pub fn ensure_hud_window(app: &AppHandle, kind: &str, auto_show: bool) -> Result
         }
         "lock_curtain" => (screen_w, screen_h, 0.0, 0.0, true, false),
         _ => (600.0, 400.0, 100.0, 100.0, true, false),
+    }
+}
+
+/// Automatically repositions all HUD windows after multi-monitor / resolution changes in Displays settings.
+pub fn reposition_all_hud_windows(app: &AppHandle) {
+    let (screen_w, screen_h) = monitor_logical_size(app);
+    for label in [
+        "island",
+        "corner_ws",
+        "corner_tel",
+        "desktop_clock",
+        "notch_drawer",
+        "spotlight",
+        "tray_overflow",
+        "wifi_flyout",
+        "audio_flyout",
+        "calendar_flyout",
+        "perf_bento",
+        "lock_curtain",
+    ] {
+        if let Some(win) = app.get_webview_window(label) {
+            let (w, h, x, y, _, _) = compute_hud_geometry(label, screen_w, screen_h);
+            let _ = win.set_size(LogicalSize::new(w, h));
+            let _ = win.set_position(LogicalPosition::new(x, y));
+        }
+    }
+    log_line(&format!("Repositioned HUD windows for {}x{}", screen_w as u32, screen_h as u32));
+}
+
+pub fn ensure_hud_window(app: &AppHandle, kind: &str, auto_show: bool) -> Result<WebviewWindow, String> {
+    let label = match kind {
+        "island"
+        | "corner_ws"
+        | "corner_tel"
+        | "notch_drawer"
+        | "desktop_clock"
+        | "spotlight"
+        | "tray_overflow"
+        | "lock_curtain"
+        | "wifi_flyout"
+        | "audio_flyout"
+        | "calendar_flyout"
+        | "perf_bento" => kind,
+        _ => return Err(format!("HUD window không hợp lệ: {}", kind)),
     };
+
+    if let Some(existing) = app.get_webview_window(label) {
+        if auto_show {
+            let _ = existing.show();
+            if label == "spotlight" {
+                let _ = existing.set_focus();
+            }
+        }
+        return Ok(existing);
+    }
+
+    let (screen_w, screen_h) = monitor_logical_size(app);
+    // Mẫu 1 Approved Layout: Bottom Pure Capsule + Center Desktop Clock + 2 Top Corner Micro-Pills + Split Wi-Fi/Audio Slide-ups
+    let (win_w, win_h, win_x, win_y, on_top, on_bottom) = compute_hud_geometry(label, screen_w, screen_h);
 
     let url = WebviewUrl::App("index.html".into());
     let is_opaque = label == "lock_curtain";

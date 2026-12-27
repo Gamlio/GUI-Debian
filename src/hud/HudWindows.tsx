@@ -711,6 +711,15 @@ export function DesktopClockWindow() {
   );
 }
 
+function stripViAccents(s: string): string {
+  return s
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/đ/g, "d")
+    .replace(/Đ/g, "d")
+    .toLowerCase();
+}
+
 const DEBIAN_SETTINGS_ENTRIES: { title: string; keywords: string; target: string; isModule?: boolean }[] = [
   { title: "Cài đặt Màn hình & Đa màn hình", keywords: "man hinh da man hinh display monitor xrandr hz xoay do sang night light", target: "settings:displays", isModule: true },
   { title: "Cài đặt Bluetooth (BlueZ)", keywords: "bluetooth tai nghe chuot ghep doi pair scan", target: "settings:bluetooth", isModule: true },
@@ -825,8 +834,9 @@ export function SpotlightWindow() {
     }
 
     if (q) {
+      const qNorm = stripViAccents(q);
       for (const s of DEBIAN_SETTINGS_ENTRIES) {
-        if (s.title.toLowerCase().includes(q) || s.keywords.includes(q)) {
+        if (stripViAccents(s.title).includes(qNorm) || s.keywords.includes(qNorm)) {
           out.push({
             id: `set-${s.target}`,
             title: s.title,
@@ -943,6 +953,7 @@ export function SpotlightWindow() {
     if (action === "restart" || action === "shutdown") {
       if (confirmPower !== action) {
         setConfirmPower(action);
+        setTimeout(() => setConfirmPower((cur) => (cur === action ? null : cur)), 3500);
         return;
       }
     }
@@ -1051,7 +1062,7 @@ export function SpotlightWindow() {
           type="button"
           data-testid="spotlight-settings-btn"
           onClick={() => {
-            api.focusMainModule("shell").catch(() => {});
+            api.focusMainModule("settings").catch(() => {});
             closeSelf();
           }}
           className="px-2.5 py-1.5 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] text-[#D4D4D8] flex items-center gap-1.5"

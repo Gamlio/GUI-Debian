@@ -46,8 +46,9 @@
 
 | Phím tắt | Chức năng |
 | :--- | :--- |
-| `Super` / `Alt + Space` / `Ctrl + Shift + Space` | Mở / đóng Spotlight tìm kiếm |
-| `Super + L` / `Alt + L` | Khóa màn hình (xác thực mật khẩu Linux PAM) |
+| `Super` (nhả phím đơn qua `xcape`) / `Alt + Space` / `Ctrl + Shift + Space` | Mở / đóng Spotlight tìm kiếm (không đụng `Super+L/I/1..3`) |
+| `Super + L` / `Alt + L` | Khóa màn hình ngay qua Unix IPC (`0600`, xác thực mật khẩu Linux PAM) |
+| `Super + ← / → / ↑ / ↓` | Chia đôi cửa sổ trái/phải, phóng to, thu nhỏ |
 | `Super + 1 / 2 / 3` hoặc `Ctrl + Alt + ← / →` | Chuyển Workspace 1 · 2 · 3 |
 | `Super + I` / `Ctrl + Shift + I` / `Ctrl + 5` | Mở Trung tâm Cài đặt Hệ thống Aether (10 mục độc lập) |
 | `Ctrl + Shift + E` / `M` / `D` | Mở nhanh File Explorer / Task Manager / Disk Analyzer |

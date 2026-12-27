@@ -1,5 +1,6 @@
 mod disk_analyzer;
 mod fs_engine;
+mod ipc_control;
 mod linux_audio_studio;
 mod linux_bluetooth;
 mod linux_displays;
@@ -79,12 +80,12 @@ use shell_hud::{
     hide_calendar_flyout, hide_notch_drawer, hide_perf_bento, hide_quick_flyout,
     hide_tray_overflow, hide_wifi_flyout, is_lock_curtain_visible, launch_target_sync,
     list_installed_apps_sync, list_open_windows_linux, log_line, open_quick_flyout,
-    quick_file_search_sync, set_autostart_linux, set_desktop_bundle_linux,
-    set_lock_curtain_visible, set_spotlight_visible, sync_corner_pills_visibility,
-    sync_island_fullscreen_state, system_power_action_linux, toggle_audio_flyout,
-    toggle_calendar_flyout, toggle_hud_window_impl, toggle_notch_drawer, toggle_perf_bento,
-    toggle_tray_overflow, toggle_wifi_flyout, BackdropState, HudStatus, InstalledApp,
-    OpenWindowItem,
+    quick_file_search_sync, reposition_all_hud_windows, set_autostart_linux,
+    set_desktop_bundle_linux, set_lock_curtain_visible, set_spotlight_visible,
+    sync_corner_pills_visibility, sync_island_fullscreen_state, system_power_action_linux,
+    toggle_audio_flyout, toggle_calendar_flyout, toggle_hud_window_impl, toggle_notch_drawer,
+    toggle_perf_bento, toggle_spotlight_from_hotkey, toggle_tray_overflow, toggle_wifi_flyout,
+    BackdropState, HudStatus, InstalledApp, OpenWindowItem,
 };
 use std::sync::atomic::Ordering;
 use sys_monitor::{
@@ -93,9 +94,8 @@ use sys_monitor::{
 };
 use taskbar_v2::{
     get_workspaces_linux, list_background_apps_sync, list_pinned_taskbar_apps_sync,
-    load_island_config_sync, open_native_tray_linux, quit_background_app_sync,
-    save_island_config_sync, switch_workspace_linux, BackgroundAppItem, IslandConfig,
-    PinnedAppItem, WorkspaceInfo,
+    load_island_config_sync, quit_background_app_sync, save_island_config_sync,
+    switch_workspace_linux, BackgroundAppItem, IslandConfig, PinnedAppItem, WorkspaceInfo,
 };
 use tauri::{AppHandle, Emitter, Manager, State, WebviewWindow};
 use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
@@ -697,9 +697,7 @@ async fn cmd_quit_background_app(exe_name: String) -> Result<usize, String> {
 #[tauri::command]
 async fn cmd_open_native_tray(app: AppHandle) -> Result<(), String> {
     hide_tray_overflow(&app);
-    tokio::task::spawn_blocking(open_native_tray_linux)
-        .await
-        .map_err(|e| format!("Task join error: {}", e))?
+    focus_main_and_switch(&app, "settings:apps".into())
 }
 
 #[tauri::command]
@@ -790,7 +788,11 @@ async fn cmd_activate_window(hwnd: isize) -> Result<(), String> {
 #[tauri::command]
 async fn cmd_system_power(app: AppHandle, action: String) -> Result<(), String> {
     if action == "lock" {
-        set_lock_curtain_visible(&app, false);
+        set_lock_curtain_visible(&app, true);
+        return Ok(());
+    }
+    if action == "settings" {
+        return focus_main_and_switch(&app, "settings".into());
     }
     system_power_action_linux(&action)
 }
@@ -821,36 +823,45 @@ async fn cmd_displays_overview(
 
 #[tauri::command]
 async fn cmd_displays_apply(
+    app: AppHandle,
     safety: State<'_, DisplaySafetyState>,
     layout: DisplayLayoutApply,
     persist_immediately: Option<bool>,
 ) -> Result<DisplayOverview, String> {
     let st = safety.inner().clone();
     let persist = persist_immediately.unwrap_or(false);
-    tokio::task::spawn_blocking(move || apply_display_layout_linux(&st, layout, persist))
+    let res = tokio::task::spawn_blocking(move || apply_display_layout_linux(&st, layout, persist))
         .await
-        .map_err(|e| format!("Task join error: {}", e))?
+        .map_err(|e| format!("Task join error: {}", e))??;
+    reposition_all_hud_windows(&app);
+    Ok(res)
 }
 
 #[tauri::command]
 async fn cmd_displays_confirm(
+    app: AppHandle,
     safety: State<'_, DisplaySafetyState>,
     layout: Option<DisplayLayoutApply>,
 ) -> Result<String, String> {
     let st = safety.inner().clone();
-    tokio::task::spawn_blocking(move || confirm_display_layout_linux(&st, layout))
+    let res = tokio::task::spawn_blocking(move || confirm_display_layout_linux(&st, layout))
         .await
-        .map_err(|e| format!("Task join error: {}", e))?
+        .map_err(|e| format!("Task join error: {}", e))??;
+    reposition_all_hud_windows(&app);
+    Ok(res)
 }
 
 #[tauri::command]
 async fn cmd_displays_revert(
+    app: AppHandle,
     safety: State<'_, DisplaySafetyState>,
 ) -> Result<DisplayOverview, String> {
     let st = safety.inner().clone();
-    tokio::task::spawn_blocking(move || revert_display_layout_linux(&st))
+    let res = tokio::task::spawn_blocking(move || revert_display_layout_linux(&st))
         .await
-        .map_err(|e| format!("Task join error: {}", e))?
+        .map_err(|e| format!("Task join error: {}", e))??;
+    reposition_all_hud_windows(&app);
+    Ok(res)
 }
 
 #[tauri::command]
@@ -1214,6 +1225,12 @@ async fn cmd_sys_open_fallback_tool(tool_key: String) -> Result<String, String> 
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    // Handle instant CLI hotkey/control flags (`--toggle-spotlight`, `--lock`, `--open-settings`)
+    // and single-instance focus handoff cleanly before initializing WebKitGTK!
+    if ipc_control::handle_cli_or_single_instance() {
+        return;
+    }
+
     let is_startup_mode = std::env::args().any(|a| a == "--startup");
     log_line(&format!("=== Aether Debian Zen Notch started (startup={}) ===", is_startup_mode));
 
@@ -1230,6 +1247,7 @@ pub fn run() {
         .manage(DisplaySafetyState::new())
         .manage(perf_state)
         .setup(move |app| {
+            ipc_control::start_ipc_server(app.handle().clone());
             perf_for_setup.spawn_background_loops();
             if is_startup_mode {
                 let _ = apply_saved_display_layout_if_exists();
@@ -1297,8 +1315,8 @@ pub fn run() {
                 move |_a, _s, ev| {
                     if ev.state() == ShortcutState::Pressed {
                         let h = h1.clone();
-                        tauri::async_runtime::spawn(async move {
-                            let _ = toggle_hud_window_impl(&h, "spotlight");
+                        let _ = h1.run_on_main_thread(move || {
+                            let _ = toggle_spotlight_from_hotkey(&h);
                         });
                     }
                 },
@@ -1310,8 +1328,8 @@ pub fn run() {
                 move |_a, _s, ev| {
                     if ev.state() == ShortcutState::Pressed {
                         let h = h2.clone();
-                        tauri::async_runtime::spawn(async move {
-                            let _ = toggle_hud_window_impl(&h, "spotlight");
+                        let _ = h2.run_on_main_thread(move || {
+                            let _ = toggle_spotlight_from_hotkey(&h);
                         });
                     }
                 },
@@ -1323,7 +1341,7 @@ pub fn run() {
                 move |_a, _s, ev| {
                     if ev.state() == ShortcutState::Pressed {
                         let h = h_lock.clone();
-                        tauri::async_runtime::spawn(async move {
+                        let _ = h_lock.run_on_main_thread(move || {
                             if !is_lock_curtain_visible(&h) {
                                 set_lock_curtain_visible(&h, true);
                             }
@@ -1338,7 +1356,7 @@ pub fn run() {
                 move |_a, _s, ev| {
                     if ev.state() == ShortcutState::Pressed {
                         let h = h_super_l.clone();
-                        tauri::async_runtime::spawn(async move {
+                        let _ = h_super_l.run_on_main_thread(move || {
                             if !is_lock_curtain_visible(&h) {
                                 set_lock_curtain_visible(&h, true);
                             }
@@ -1598,6 +1616,7 @@ pub fn run() {
         .expect("error while building Aether Debian")
         .run(|_app_handle, event| {
             if matches!(event, tauri::RunEvent::Exit) {
+                ipc_control::cleanup_ipc_socket();
                 reset_xrandr_gamma_linux();
             }
         });

@@ -204,10 +204,30 @@ pub fn get_wifi_overview_sync(rescan: bool) -> WifiOverview {
 }
 
 pub fn connect_wifi_sync(ssid: String, password: Option<String>, _open: bool) -> Result<String, String> {
+    let clean_ssid = ssid.trim();
+    if clean_ssid.is_empty() || clean_ssid.len() > 64 || clean_ssid.chars().any(|c| c.is_control()) {
+        return Err("Tên mạng Wi-Fi (SSID) không hợp lệ".into());
+    }
+    let has_pwd = password.as_ref().map(|p| !p.is_empty()).unwrap_or(false);
+    // If reconnecting to a saved network without re-entering password, bring up saved NM profile first
+    if !has_pwd && saved_nmcli_connections().contains(clean_ssid) {
+        if let Ok(up_out) = Command::new("nmcli")
+            .args(["connection", "up", "id", "--", clean_ssid])
+            .output()
+        {
+            if up_out.status.success() {
+                return Ok(format!("Đã kết nối lại {}", clean_ssid));
+            }
+        }
+    }
+
     let mut cmd = Command::new("nmcli");
-    cmd.args(["device", "wifi", "connect", &ssid]);
+    cmd.args(["device", "wifi", "connect", clean_ssid]);
     if let Some(pwd) = password {
         if !pwd.is_empty() {
+            if pwd.chars().any(|c| c.is_control()) {
+                return Err("Mật khẩu Wi-Fi chứa ký tự điều khiển không hợp lệ".into());
+            }
             cmd.args(["password", &pwd]);
         }
     }
@@ -215,10 +235,10 @@ pub fn connect_wifi_sync(ssid: String, password: Option<String>, _open: bool) ->
         .output()
         .map_err(|e| format!("Không chạy được nmcli: {}", e))?;
     if out.status.success() {
-        Ok(format!("Đã kết nối {}", ssid))
+        Ok(format!("Đã kết nối {}", clean_ssid))
     } else {
         let err = String::from_utf8_lossy(&out.stderr);
-        Err(format!("Không thể kết nối {}: {}", ssid, err.trim()))
+        Err(format!("Không thể kết nối {}: {}", clean_ssid, err.trim()))
     }
 }
 
