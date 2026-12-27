@@ -147,6 +147,13 @@
       <skip_taskbar>yes</skip_taskbar>
       <skip_pager>yes</skip_pager>
     </application>
+    <application title="Aether calendar_flyout">
+      <decor>no</decor>
+      <desktop>all</desktop>
+      <layer>above</layer>
+      <skip_taskbar>yes</skip_taskbar>
+      <skip_pager>yes</skip_pager>
+    </application>
     <application title="Aether perf_bento">
       <decor>no</decor>
       <desktop>all</desktop>

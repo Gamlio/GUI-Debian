@@ -143,6 +143,8 @@ export const api = {
   hideWifiFlyout: () => invoke<void>("cmd_hide_wifi_flyout"),
   toggleAudioFlyout: () => invoke<boolean>("cmd_toggle_audio_flyout"),
   hideAudioFlyout: () => invoke<void>("cmd_hide_audio_flyout"),
+  toggleCalendarFlyout: () => invoke<boolean>("cmd_toggle_calendar_flyout"),
+  hideCalendarFlyout: () => invoke<void>("cmd_hide_calendar_flyout"),
   openQuickFlyout: (tab: "wifi" | "audio") => invoke<boolean>("cmd_open_quick_flyout", { tab }),
   hideQuickFlyout: () => invoke<void>("cmd_hide_quick_flyout"),
   getWifiOverview: (rescan = false) => invoke<WifiOverview>("cmd_get_wifi_overview", { rescan }),

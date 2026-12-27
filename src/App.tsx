@@ -26,6 +26,7 @@ import {
   SpotlightWindow,
   ZenNotchBarWindow,
 } from "./hud/HudWindows";
+import { CalendarFlyoutWindow } from "./hud/CalendarFlyoutWindow";
 import { LockCurtainWindow } from "./hud/LockCurtainWindow";
 import { PerfBentoWindow } from "./hud/PerfBentoWindow";
 import { AudioFlyoutWindow, WifiFlyoutWindow } from "./hud/QuickFlyoutWindow";
@@ -374,6 +375,7 @@ export default function App() {
   if (kind === "lock_curtain") return <LockCurtainWindow />;
   if (kind === "wifi_flyout") return <WifiFlyoutWindow />;
   if (kind === "audio_flyout") return <AudioFlyoutWindow />;
+  if (kind === "calendar_flyout") return <CalendarFlyoutWindow />;
   if (kind === "perf_bento") return <PerfBentoWindow />;
   return <MainSuite />;
 }

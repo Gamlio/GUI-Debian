@@ -317,8 +317,8 @@ export function ZenNotchBarWindow() {
           <button
             type="button"
             data-testid="notch-clock-btn"
-            title="Cài đặt Desktop"
-            onClick={() => api.focusMainModule("shell").catch(() => {})}
+            title="Lịch & Thời gian"
+            onClick={() => api.toggleCalendarFlyout().catch(() => {})}
             className="px-1.5 py-0.5 rounded-lg hover:bg-white/[0.07] flex flex-col items-end leading-tight transition-colors"
           >
             <span className="font-mono text-[12px] font-bold text-[#FAFAFA] tabular">

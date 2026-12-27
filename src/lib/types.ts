@@ -13,6 +13,7 @@ export type HudWindowKind =
   | "lock_curtain"
   | "wifi_flyout"
   | "audio_flyout"
+  | "calendar_flyout"
   | "perf_bento";
 
 export interface DriveInfo {

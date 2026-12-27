@@ -271,6 +271,7 @@ pub fn collapse_island_manual(app: &AppHandle) {
         "tray_overflow",
         "wifi_flyout",
         "audio_flyout",
+        "calendar_flyout",
         "perf_bento",
     ] {
         if let Some(mw) = app.get_webview_window(m) {
@@ -304,6 +305,7 @@ pub fn sync_island_fullscreen_state(app: &AppHandle, hidden_by_fs: &AtomicBool) 
         "tray_overflow",
         "wifi_flyout",
         "audio_flyout",
+        "calendar_flyout",
         "perf_bento",
     ]
     .iter()
@@ -380,6 +382,7 @@ fn hide_other_overlays(app: &AppHandle, keep: &str) {
         "tray_overflow",
         "wifi_flyout",
         "audio_flyout",
+        "calendar_flyout",
         "perf_bento",
     ] {
         if m != keep {
@@ -489,6 +492,39 @@ pub fn hide_audio_flyout(app: &AppHandle) {
     }
 }
 
+pub fn toggle_calendar_flyout(app: &AppHandle) -> Result<bool, String> {
+    if is_lock_curtain_visible(app) {
+        return Ok(false);
+    }
+    if app.get_webview_window("calendar_flyout").is_none() {
+        let _ = ensure_hud_window(app, "calendar_flyout", false)?;
+    }
+    if let Some(win) = app.get_webview_window("calendar_flyout") {
+        if win.is_visible().unwrap_or(false) {
+            let _ = win.hide();
+            return Ok(false);
+        }
+        if blurred_recently("calendar_flyout", 240) {
+            return Ok(false);
+        }
+        hide_other_overlays(app, "calendar_flyout");
+        record_overlay_open("calendar_flyout");
+        let _ = win.show();
+        let _ = win.set_always_on_top(true);
+        let _ = win.set_focus();
+        let _ = win.emit("calendar_flyout-opened", ());
+        log_line("calendar_flyout opened");
+        return Ok(true);
+    }
+    Ok(false)
+}
+
+pub fn hide_calendar_flyout(app: &AppHandle) {
+    if let Some(win) = app.get_webview_window("calendar_flyout") {
+        let _ = win.hide();
+    }
+}
+
 pub fn open_quick_flyout(app: &AppHandle, tab: &str) -> Result<bool, String> {
     if tab == "audio" {
         toggle_audio_flyout(app)
@@ -591,6 +627,7 @@ pub fn set_lock_curtain_visible(app: &AppHandle, show: bool) {
             "tray_overflow",
             "wifi_flyout",
             "audio_flyout",
+            "calendar_flyout",
             "perf_bento",
             "desktop_clock",
             "corner_ws",
@@ -799,6 +836,7 @@ pub fn ensure_hud_window(app: &AppHandle, kind: &str, auto_show: bool) -> Result
         | "lock_curtain"
         | "wifi_flyout"
         | "audio_flyout"
+        | "calendar_flyout"
         | "perf_bento" => kind,
         _ => return Err(format!("HUD window không hợp lệ: {}", kind)),
     };
@@ -858,6 +896,12 @@ pub fn ensure_hud_window(app: &AppHandle, kind: &str, auto_show: bool) -> Result
             let x = (dock_right - w).max(12.0).min(screen_w - w - 12.0);
             (w, h, x, (dock_top - h - 10.0).max(56.0), true, false)
         }
+        "calendar_flyout" => {
+            let w = 342.0_f64.min(screen_w - 24.0);
+            let h = 422.0_f64.min(screen_h - 110.0);
+            let x = (dock_right - w).max(12.0).min(screen_w - w - 12.0);
+            (w, h, x, (dock_top - h - 10.0).max(56.0), true, false)
+        }
         "perf_bento" => {
             let w = 920.0_f64.min(screen_w - 32.0);
             let h = 520.0_f64.min(screen_h - 110.0);
@@ -904,6 +948,7 @@ pub fn ensure_hud_window(app: &AppHandle, kind: &str, auto_show: bool) -> Result
         || label == "tray_overflow"
         || label == "wifi_flyout"
         || label == "audio_flyout"
+        || label == "calendar_flyout"
         || label == "perf_bento"
     {
         let app_for_blur = app.clone();
@@ -923,6 +968,7 @@ pub fn ensure_hud_window(app: &AppHandle, kind: &str, auto_show: bool) -> Result
                         "notch_drawer" => hide_notch_drawer(&app_for_blur),
                         "wifi_flyout" => hide_wifi_flyout(&app_for_blur),
                         "audio_flyout" => hide_audio_flyout(&app_for_blur),
+                        "calendar_flyout" => hide_calendar_flyout(&app_for_blur),
                         "perf_bento" => hide_perf_bento(&app_for_blur),
                         "tray_overflow" => hide_tray_overflow(&app_for_blur),
                         _ => set_spotlight_visible(&app_for_blur, false),
@@ -985,6 +1031,7 @@ pub fn toggle_hud_window_impl(app: &AppHandle, kind: &str) -> Result<bool, Strin
         }
         "wifi_flyout" => return toggle_wifi_flyout(app),
         "audio_flyout" => return toggle_audio_flyout(app),
+        "calendar_flyout" => return toggle_calendar_flyout(app),
         _ => Err(format!("HUD window không hợp lệ: {}", kind)),
     }
 }
@@ -1001,6 +1048,7 @@ pub fn set_desktop_bundle_linux(app: &AppHandle, enable: bool) -> Result<bool, S
             "tray_overflow",
             "wifi_flyout",
             "audio_flyout",
+            "calendar_flyout",
             "perf_bento",
             "lock_curtain",
         ] {
@@ -1019,6 +1067,7 @@ pub fn set_desktop_bundle_linux(app: &AppHandle, enable: bool) -> Result<bool, S
             "tray_overflow",
             "wifi_flyout",
             "audio_flyout",
+            "calendar_flyout",
             "perf_bento",
             "lock_curtain",
         ] {
